@@ -50,11 +50,13 @@ cd ~/dein-projekt
 phi --model llamacpp/qwen3.6-35b-a3b
 ```
 
-Oder mit Cloud-Modellen:
+Oder mit einem der kuratierten Remote-Provider:
 
 ```bash
-phi --model anthropic/claude-sonnet-4-5
-phi --model openai/gpt-4o-mini "Was macht dieser Code?"
+export DEEPSEEK_API_KEY=sk-...
+phi --model deepseek/deepseek-chat
+
+phi --model moonshotai/kimi-k2
 phi --list-models
 ```
 
@@ -71,6 +73,40 @@ export LLAMACPP_API_KEY=noop
 phi --model llamacpp/qwen3.6-35b-a3b
 ```
 
+## Provider
+
+phi ist **local-first**. Der Referenzweg ist ein llama.cpp `llama-server` auf
+`127.0.0.1:8888`, eingetragen in `models.json`. Ollama wird bewusst nicht
+unterstützt — zu weit weg von dem, was llama.cpp an Kontrolle hergibt
+(Context-Caching, LoRA-Adapter, GBNF-Grammatik, Logit-Biases).
+
+Remote ist erlaubt und vorgesehen. Aber phi ist eine **opinionated**
+Distribution: „alles, was pi kann" gilt hier nicht. Die Auswahl ist Absicht.
+
+| | Provider | Status |
+|---|---|---|
+| Lokal | `llamacpp` (llama-server) | **Referenz** |
+| Lokal | `lmstudio` | geduldet, zweite Wahl |
+| Remote | `deepseek` | **bevorzugt** |
+| Remote | `moonshotai`, `moonshotai-cn`, `kimi-coding` | **bevorzugt** |
+| Remote | `zai` (GLM), `minimax`, `minimax-cn`, `ant-ling`, `qwen-token-plan`, `xiaomi` | okay |
+| Remote | `openrouter` | Notausgang für alles andere |
+| — | `openai`, `anthropic` | **nicht dabei** |
+
+Keys kommen über die üblichen Umgebungsvariablen (`DEEPSEEK_API_KEY`,
+`MOONSHOT_API_KEY`, `KIMI_API_KEY`, `ZAI_API_KEY`, `MINIMAX_API_KEY`,
+`OPENROUTER_API_KEY`, …). Ohne Key ist ein Provider einfach unsichtbar.
+
+Warum diese Auswahl? Nicht als Urteil über Modellqualität — als Geschmack. Und
+Geschmack ist der ganze Sinn einer Distribution: eine Meinung, die schon
+entschieden ist, wenn du das Terminal öffnest. Wer sie nicht teilt, nimmt pi
+direkt. Das ist ausdrücklich in Ordnung.
+
+Überschreiben geht immer: `--model <provider>/<modell>` akzeptiert jedes
+Modell, für das ein Key gesetzt ist. phi versteckt nichts — es hat eine
+Voreinstellung. Stand heute ist das eine Empfehlung; die Auswahl als
+Default-Scope im Launcher zu bündeln ist vorgesehen.
+
 ## Was phi anders macht
 
 ### Im Vergleich zu pi
@@ -82,7 +118,7 @@ phi --model llamacpp/qwen3.6-35b-a3b
 | Skills | Keine gebündelt | 30+ Skill-Markdowns (tools, knowledge, protocols) |
 | Zielgruppe | Entwickler | Persönlicher Assistent |
 | Sprache | Englisch | Deutsch |
-| Provider | Alle Cloud + Lokal | llama.cpp-first |
+| Provider | Alle Cloud + Lokal | local-first + kuratierte Remote-Auswahl |
 
 ### Im Vergleich zu little-coder
 
@@ -132,7 +168,9 @@ phi-agent/
 
 Apache 2.0 — siehe [LICENSE](LICENSE) und [NOTICE](NOTICE).
 
-phi baut auf [pi] und [little-coder] auf, beide Apache 2.0 lizenziert.
+phi baut auf [pi] (MIT) und [little-coder] (Apache 2.0) auf. Beide
+Lizenzen sind mit phi's Apache 2.0 verträglich; die vollständigen Texte
+liegen in den jeweiligen Paketen.
 
 [pi]: https://pi.dev
 [little-coder]: https://github.com/itayinbarr/little-coder
