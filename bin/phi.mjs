@@ -37,16 +37,32 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, "..");
 
 // ---- 3. pi-CLI-Einstiegspunkt auflösen ----
-const piPkgRoot = join(pkgRoot, "node_modules", "@earendil-works", "pi-coding-agent");
+// Nicht fest auf <pkgRoot>/node_modules zeigen: npm hoistet Dependencies nach
+// oben (bei globalen Installs nach lib/node_modules), pnpm legt sie ganz anders
+// ab. Deshalb node_modules von der Paketwurzel aufwärts absuchen — das deckt
+// verschachtelt, hoisted, global und verlinkt gleichermaßen ab.
+function findPiPackage() {
+  let dir = pkgRoot;
+  for (;;) {
+    const candidate = join(dir, "node_modules", "@earendil-works", "pi-coding-agent");
+    if (existsSync(join(candidate, "package.json"))) return candidate;
+    const parent = dirname(dir);
+    if (parent === dir) return undefined;
+    dir = parent;
+  }
+}
+
+const piPkgRoot = findPiPackage();
 let piEntry;
 try {
+  if (!piPkgRoot) throw new Error("kein node_modules/@earendil-works/pi-coding-agent gefunden");
   const piPkgJson = JSON.parse(readFileSync(join(piPkgRoot, "package.json"), "utf-8"));
   const binRel = typeof piPkgJson?.bin === "string" ? piPkgJson.bin : piPkgJson?.bin?.pi;
   if (typeof binRel !== "string") throw new Error("pi package.json hat keinen bin.pi-Eintrag");
   piEntry = resolve(piPkgRoot, binRel);
 } catch (err) {
   console.error(
-    `phi: pi-CLI nicht gefunden unter ${piPkgRoot}.\n` +
+    `phi: pi-CLI nicht gefunden (gesucht ab ${pkgRoot}).\n` +
       `Fehler: ${err?.message ?? err}\n` +
       `Versuch: npm install -g @phi-agent/phi-agent`,
   );
@@ -106,6 +122,27 @@ const SCOPE_REMOTE_FIRST = [
 ];
 const SCOPE_LOCAL = ["llamacpp/*", "lmstudio/*"];
 
+// Welche Env-Variable ein Provider braucht. Wird nur benutzt, um zu entscheiden,
+// ob ein Provider ueberhaupt in den Scope gehoert: ein Muster ohne Treffer
+// laesst pi "No models match pattern" warnen, und sieben solche Zeilen bei
+// jedem Start sind das Gegenteil von dem, was diese Distribution will.
+const PROVIDER_ENV = {
+  llamacpp: "LLAMACPP_API_KEY",
+  lmstudio: "LMSTUDIO_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
+  moonshotai: "MOONSHOT_API_KEY",
+  "moonshotai-cn": "MOONSHOT_API_KEY",
+  "kimi-coding": "KIMI_API_KEY",
+  zai: "ZAI_API_KEY",
+  "zai-coding-cn": "ZAI_CODING_CN_API_KEY",
+  minimax: "MINIMAX_API_KEY",
+  "minimax-cn": "MINIMAX_CN_API_KEY",
+  "ant-ling": "ANT_LING_API_KEY",
+  "qwen-token-plan": "QWEN_TOKEN_PLAN_API_KEY",
+  xiaomi: "XIAOMI_API_KEY",
+  openrouter: "OPENROUTER_API_KEY",
+};
+
 /** Kurzer TCP-Test, ob am lokalen llama-server etwas lauscht. */
 function portOpen(host, port, timeoutMs = 250) {
   return new Promise((resolvePort) => {
@@ -137,13 +174,64 @@ function localPort() {
   return 9931;
 }
 
+/** Agent-Verzeichnis wie pi es aufloest (--agent-dir / PI_CODING_AGENT_DIR). */
+function resolveAgentDir() {
+  const raw = process.env.PI_CODING_AGENT_DIR;
+  if (raw && raw.trim().length > 0) {
+    if (raw === "~") return homedir();
+    if (raw.startsWith("~/")) return homedir() + raw.slice(1);
+    return raw;
+  }
+  return join(homedir(), ".pi", "agent");
+}
+
+/**
+ * Provider, die tatsaechlich nutzbar sind: entweder steht ein Key in pi's
+ * auth.json (deckt auch Logins ab, die keinen Env-Var setzen) oder die
+ * zugehoerige Env-Variable ist gesetzt. pi behandelt einen Provider ohne
+ * aufloesbaren Key als nicht konfiguriert — deshalb ist das dieselbe Menge.
+ */
+function configuredProviders() {
+  const ids = new Set();
+  try {
+    const auth = JSON.parse(readFileSync(join(resolveAgentDir(), "auth.json"), "utf-8"));
+    for (const [id, entry] of Object.entries(auth ?? {})) {
+      if (entry && (entry.key || entry.type === "api_key" || entry.type === "oauth")) ids.add(id);
+    }
+  } catch {
+    // keine auth.json — Env-Vars entscheiden
+  }
+  for (const [id, envVar] of Object.entries(PROVIDER_ENV)) {
+    if (process.env[envVar]) ids.add(id);
+  }
+  return ids;
+}
+
+/** Erlaubte Muster, in Wunschreihenfolge, gefiltert aufs Konfigurierte. */
+function scopePatterns(localUp) {
+  const configured = configuredProviders();
+  const order = localUp ? [...SCOPE_LOCAL, ...SCOPE_REMOTE_FIRST] : [...SCOPE_REMOTE_FIRST, ...SCOPE_LOCAL];
+  const patterns = [];
+  for (const pattern of order) {
+    const provider = pattern.slice(0, pattern.indexOf("/"));
+    const base = provider.startsWith("qwen-token-plan") ? "qwen-token-plan" : provider;
+    if (!(base in PROVIDER_ENV)) continue;
+    if (!configured.has(base)) continue;
+    patterns.push(pattern);
+  }
+  return patterns;
+}
+
 async function modelScopeArgs() {
   const override = process.env.PHI_MODEL_SCOPE;
   if (override && override.trim().toLowerCase() === "off") return [];
   if (override && override.trim().length > 0) return ["--models", override.trim()];
 
   const localUp = await portOpen("127.0.0.1", localPort());
-  const patterns = localUp ? [...SCOPE_LOCAL, ...SCOPE_REMOTE_FIRST] : [...SCOPE_REMOTE_FIRST, ...SCOPE_LOCAL];
+  const patterns = scopePatterns(localUp);
+  // Nichts konfiguriert: lieber gar kein Scope als eine Wand aus Warnungen.
+  // pi meldet sich dann selbst mit seinem Einrichtungs-Hinweis.
+  if (patterns.length === 0) return [];
   return ["--models", patterns.join(",")];
 }
 

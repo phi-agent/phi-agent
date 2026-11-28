@@ -107,9 +107,18 @@ direkt. Das ist ausdrücklich in Ordnung.
 `bin/phi.mjs` setzt diese Auswahl als Default-Scope für pi (`--models`). Ein
 Effekt: der Modell-Picker und das Cycling zeigen nur, was hier drinsteht.
 
-Die Reihenfolge ist nicht zufällig. Ohne `--model` und ohne gespeicherten
-Default nimmt pi das **erste** Modell im Scope — phi prüft darum beim Start
-kurz, ob am lokalen llama-server etwas lauscht:
+Zwei Dinge bestimmen, was drin landet:
+
+**Nur was du wirklich hast.** Ein Scope-Muster ohne Treffer lässt pi
+`No models match pattern` warnen — sieben solche Zeilen bei jedem Start wären
+das Gegenteil von dem, was diese Distribution will. phi liest deshalb beim
+Start `auth.json` und die zugehörigen Umgebungsvariablen und nimmt nur
+Provider auf, für die ein Key existiert. Ist gar nichts konfiguriert, wird
+kein Scope gesetzt und pi meldet sich mit seiner eigenen Einrichtungshilfe.
+
+**Die Reihenfolge.** Ohne `--model` und ohne gespeicherten Default nimmt pi
+das **erste** Modell im Scope — phi prüft darum kurz, ob am lokalen
+llama-server etwas lauscht:
 
 ```
 llama-server läuft   →  llamacpp/*, lmstudio/*, deepseek/*, …
@@ -125,8 +134,12 @@ geschlossen ist (~70 ms für den ganzen Start).
 ```bash
 phi --model moonshotai/kimi-k2          # ein Modell, egal was im Scope steht
 phi --models "deepseek/*,zai/*"         # eigener Scope, ersetzt den Default
+PHI_MODEL_SCOPE="mountai/*" phi         # eigener Provider, z.B. ein Gateway
 PHI_MODEL_SCOPE=off phi                 # Scope ganz aus, volle Auswahl
 ```
+
+Eigene Provider, die nicht in phi's Liste stehen, sind über
+`PHI_MODEL_SCOPE` oder `--models` erreichbar.
 
 phi versteckt nichts — es hat eine Voreinstellung.
 
