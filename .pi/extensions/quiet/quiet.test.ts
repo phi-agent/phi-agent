@@ -136,29 +136,48 @@ describe("icons", () => {
 });
 
 describe("thinking", () => {
-	it("nimmt den ersten Satz, mit Symbol statt Präfix", () => {
-		const md = "Der Nutzer will die Todos wissen. Dann schaue ich weiter.";
-		expect(trimThinking(md)).toBe(`${THINKING_ICON} Der Nutzer will die Todos wissen.…`);
-		expect(trimThinking(md)).not.toContain("denkt:");
+	const long =
+		"Der Nutzer will die Todos wissen. Dann schaue ich in die Liste, zähle die offenen Einträge und melde mich mit dem Ergebnis. Vorher prüfe ich noch, ob die Datei überhaupt existiert.";
+
+	it("nimmt das Symbol statt eines Präfixes", () => {
+		const out = trimThinking("Kurz.", 100);
+		expect(out).toBe(`${THINKING_ICON} Kurz.`);
+		expect(out).not.toContain("denkt:");
 	});
 
-	it("lässt einen einzelnen Satz ohne Auslassung", () => {
-		expect(trimThinking("Kurz.")).toBe(`${THINKING_ICON} Kurz.`);
+	it("lässt kurzes Thinking vollständig stehen", () => {
+		expect(trimThinking("Ein Satz.", 100)).toBe(`${THINKING_ICON} Ein Satz.`);
 	});
 
-	it("kappt lange Sätze an der Wortgrenze", () => {
-		const out = trimThinking(`${"wort ".repeat(40)}.`);
-		expect(out.length).toBeLessThanOrEqual(THINKING_ICON.length + 1 + 120 + 1);
+	it("kürzt auf das Budget aus drei Zeilen", () => {
+		const width = 60;
+		const out = trimThinking(long, width);
+		const body = out.slice(`${THINKING_ICON} `.length);
+		expect(body.length).toBeLessThanOrEqual(3 * width - `${THINKING_ICON} `.length);
 		expect(out.endsWith("…")).toBe(true);
 	});
 
+	it("schneidet an der Wortgrenze, nicht mitten im Wort", () => {
+		const out = trimThinking(long, 40);
+		const body = out.slice(`${THINKING_ICON} `.length).replace(/…$/, "");
+		const lastWord = body.split(" ").pop() ?? "";
+		// Jedes Wort der Vorschau muss im Original als ganzes Wort vorkommen.
+		expect(long.split(" ")).toContain(lastWord);
+	});
+
+	it("reagiert auf die Breite: schmaler heißt kürzer", () => {
+		const wide = trimThinking(long, 120).length;
+		const narrow = trimThinking(long, 40).length;
+		expect(narrow).toBeLessThan(wide);
+	});
+
 	it("macht aus leerem Thinking nichts", () => {
-		expect(trimThinking("")).toBe("");
-		expect(trimThinking("   \n  ")).toBe("");
+		expect(trimThinking("", 100)).toBe("");
+		expect(trimThinking("   \n  ", 100)).toBe("");
 	});
 
 	it("wirft Codeblöcke weg", () => {
-		expect(trimThinking("```js\nconst x = 1;\n``` Danach geht es weiter.")).toBe(
+		expect(trimThinking("```js\nconst x = 1;\n``` Danach geht es weiter.", 100)).toBe(
 			`${THINKING_ICON} Danach geht es weiter.`,
 		);
 	});

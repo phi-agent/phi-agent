@@ -1,18 +1,27 @@
-// Thinking auf einen Satz.
+// Thinking auf eine kurze Vorschau.
 //
 // Läuft als Markdown-Transformer auf der Fläche "assistant-thinking", also bei
 // jedem Streaming-Delta. Deshalb billig und ohne Zustand: derselbe Eingabetext
-// ergibt denselben Ausgabetext, und wächst der Text, wächst der Satz mit.
+// ergibt denselben Ausgabetext, und wächst der Text, wächst die Vorschau mit.
 //
 // Voraussetzung: hideThinkingBlock: false in den pi-Settings. Mit true rendert
 // pi gar nichts, dann hat dieser Transformer nichts zu tun.
 
 import { THINKING_ICON } from "./icons.ts";
 
-const LIMIT = 120;
+/** Wie viele Zeilen Vorschau stehen bleiben. */
+const LINES = 3;
 
-export function trimThinking(markdown: string): string {
-	// Codeblöcke raus, sonst landet ein Fence als "Satz" in der Zeile.
+/**
+ * Kürzt Thinking auf etwa `LINES` Zeilen.
+ *
+ * Gerechnet wird in Zeichen, nicht in Zeilen: der Transformer bekommt die
+ * verfügbare Breite, pi bricht den zurückgegebenen Text selbst um. Deshalb
+ * `LINES * availableWidth` Zeichen als Budget, gekappt an der letzten
+ * Wortgrenze — so landet die Vorschau bei der gewünschten Zeilenzahl.
+ */
+export function trimThinking(markdown: string, availableWidth = 100): string {
+	// Codeblöcke raus, sonst frisst ein Fence die halbe Vorschau.
 	const flat = markdown
 		.replace(/```[\s\S]*?```/g, " ")
 		.replace(/\s+/g, " ")
@@ -20,17 +29,14 @@ export function trimThinking(markdown: string): string {
 
 	if (!flat) return "";
 
-	const sentence = flat.match(/^(.{1,}?[.!?…])(?:\s|$)/);
-	let first = sentence ? sentence[1] : flat;
-	const rest = sentence ? flat.slice(sentence[0].length) : "";
+	const prefix = `${THINKING_ICON} `;
+	const width = Math.max(20, availableWidth);
+	const budget = Math.max(width, LINES * width - prefix.length);
 
-	let truncated = rest.trim().length > 0;
-	if (first.length > LIMIT) {
-		const cut = first.slice(0, LIMIT);
-		const lastSpace = cut.lastIndexOf(" ");
-		first = (lastSpace > LIMIT * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd();
-		truncated = true;
-	}
+	if (flat.length <= budget) return prefix + flat;
 
-	return `${THINKING_ICON} ${first}${truncated ? "…" : ""}`;
+	const cut = flat.slice(0, budget);
+	const lastSpace = cut.lastIndexOf(" ");
+	const body = (lastSpace > budget * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd();
+	return `${prefix}${body}…`;
 }

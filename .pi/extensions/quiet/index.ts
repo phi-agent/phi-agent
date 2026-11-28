@@ -121,7 +121,9 @@ export default function (pi: ExtensionAPI) {
 		};
 	});
 
-	pi.registerMarkdownTransformer((markdown) => (enabled ? trimThinking(markdown) : markdown), {
-		messageTypes: ["assistant-thinking"],
-	});
+	pi.registerMarkdownTransformer(
+		(markdown, context) =>
+			enabled ? trimThinking(markdown, context.availableWidth) : markdown,
+		{ messageTypes: ["assistant-thinking"] },
+	);
 }

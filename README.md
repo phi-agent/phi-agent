@@ -152,10 +152,10 @@ quiet-mode macht daraus pro Assistant-Nachricht eine Zeile:
 
 ```
 vorher                              nachher
-⚡ bash  rg -n TODO *.md      1.2s   ✻ Ich schaue erst in die Liste …
+⚡ bash  rg -n TODO *.md      1.2s   ⋯ Ich schaue erst in die Liste …
 ├ 12 Zeilen
 ├ … (3 more lines, ctrl+e)          ⚡ ☰ ✎
-⚡ bash  wc -l …               0.4s   ✻ Zwei sind erledigt, also …
+⚡ bash  wc -l …               0.4s   ⋯ Zwei sind erledigt, also …
 ⚡ read  ~/todo.md             0.1s   Drei sind offen.
 Drei sind offen.
 ```
@@ -167,7 +167,7 @@ Was gilt:
 | Tool läuft oder fertig | nichts ändert sich, kein „Running…", kein Timer |
 | Tool mit Fehler | eigene rote Zeile, `✗` zusätzlich in der Icon-Zeile |
 | `ctrl+e` | volle Original-Ausgabe, in der gewohnten Box |
-| Thinking | erster Satz, ~120 Zeichen, gedimmt, Symbol `✻` davor |
+| Thinking | erste drei Zeilen, gedimmt, Symbol `⋯` davor |
 | `ask_user_question`, `todo`, `intercom`, `codemode` | **immer voll sichtbar** — Inhalte gehören nicht hinter ein Symbol |
 | Wiederhergestellte Session | eine Icon-Zeile pro Tool, keine falsche Sammelzeile |
 
