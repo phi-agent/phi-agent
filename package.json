@@ -1,6 +1,6 @@
 {
   "name": "@phi-agent/phi-agent",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "phi — Eine local-model-first Pi-Distribution, optimiert für llama.cpp. Poor-man's-ai-companion.",
   "homepage": "https://github.com/phi-agent/phi-agent",
   "repository": {
@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "pi": "pi",
-    "test": "echo \"No tests yet\" && exit 0",
+    "test": "vitest run",
     "prepublishOnly": "node --check bin/phi.mjs"
   },
   "dependencies": {
@@ -41,5 +41,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
   }
 }

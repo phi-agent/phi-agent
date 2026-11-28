@@ -143,6 +143,43 @@ Eigene Provider, die nicht in phi's Liste stehen, sind über
 
 phi versteckt nichts — es hat eine Voreinstellung.
 
+## Ruhiger Verlauf (quiet-mode)
+
+Der Verlauf ist der Grund, warum dieses Projekt existiert. pi zeigt pro
+Tool-Aufruf eine eigene Box mit Argumenten, bis zu zehn Zeilen Output und
+Dauer — bei acht Schritten rund vierzig Zeilen, von denen drei zählen.
+quiet-mode macht daraus pro Assistant-Nachricht eine Zeile:
+
+```
+vorher                              nachher
+⚡ bash  rg -n TODO *.md      1.2s   │ denkt: Ich schaue erst in die Liste …
+├ 12 Zeilen
+├ … (3 more lines, ctrl+e)          ⚡ ☰ ✎
+⚡ bash  wc -l …               0.4s   │ denkt: Zwei sind erledigt, also …
+⚡ read  ~/todo.md             0.1s   Drei sind offen.
+Drei sind offen.
+```
+
+Was gilt:
+
+| Situation | Anzeige |
+|---|---|
+| Tool läuft oder fertig | nichts ändert sich, kein „Running…", kein Timer |
+| Tool mit Fehler | eigene rote Zeile, `✗` zusätzlich in der Icon-Zeile |
+| `ctrl+e` | volle Original-Ausgabe, in der gewohnten Box |
+| Thinking | erster Satz, ~120 Zeichen, gedimmt, Präfix `denkt: ` |
+| `ask_user_question`, `todo`, `intercom`, `codemode` | **immer voll sichtbar** — Inhalte gehören nicht hinter ein Symbol |
+| Wiederhergestellte Session | eine Icon-Zeile pro Tool, keine falsche Sammelzeile |
+
+Abschalten mit `/quiet`.
+
+Technisch ist das kein Patch und kein Fork: pi lässt ein Tool, das sich selbst
+rahmt (`renderShell: "self"`), auf Höhe **null** rendern. Das erste Tool einer
+Gruppe malt die Zeile, alle weiteren melden sich dort an und rendern nichts.
+
+Voraussetzung ist `hideThinkingBlock: false` in den pi-Settings — sonst hat der
+Thinking-Transformer nichts zu rendern.
+
 ## Was phi anders macht
 
 ### Im Vergleich zu pi
@@ -182,6 +219,7 @@ phi-agent/
 │   │   ├── output-parser/     # Repariert fehlerhafte Tool-Aufrufe
 │   │   ├── quality-monitor/   # Erkennt leere/halluzinierte/schleifende Antworten
 │   │   ├── thinking-budget/   # Begrenzt Thinking-Tokens
+│   │   ├── quiet/             # Ruhiger Verlauf: Icon-Zeile statt Tool-Boxen
 │   │   ├── permission-gate/   # Bash-Whitelist
 │   │   ├── checkpoint/        # Snapshots vor Write/Edit
 │   │   ├── tool-gating/       # Erzwingt _allowed_tools
