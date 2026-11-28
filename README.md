@@ -182,6 +182,37 @@ fehlt). Deshalb steht standardmäßig nur „Thinking…" da. Mit `ctrl+t` wird 
 Denken ausgeklappt — dann greift der Transformer und kürzt auf drei Zeilen mit
 `⋯` davor. Der Toggle wird gespeichert und überlebt den Neustart.
 
+### Rahmen: kein Indikator, eigener Footer
+
+Während das Modell arbeitet, gibt es **keine** „Working"-Zeile mehr. Dass eine
+Antwort unterwegs ist, sieht man am Text selbst. Bei schnellen Tools hat der
+Spinner ohnehin nur geflackert.
+
+Der Footer ist auf zwei Zeilen eingedampft:
+
+```
+deepseek/deepseek-flash ▁▄█ • 12k/1M • ↻98.0%                            <$0.01
+~/projects/phi-agent
+```
+
+| Teil | Bedeutung |
+|---|---|
+| `provider/model` | wo die letzte Antwort herkam |
+| `▁` `▁▄` `▁▄█` | Thinking-Level: low, medium, high/xhigh/max. Bei `off` steht nichts da |
+| `12k/1M` | Kontext aus/genutzt. Wird gelb ab 70 %, rot ab 90 % |
+| `↻98.0%` | Cache-Trefferquote der letzten Antwort |
+| `<$0.01` | Kosten der Session. Unter einem halben Cent steht `<` davor statt `$0.00` |
+| Zeile 2 | Arbeitsverzeichnis, Home als `~` |
+
+Git-Branch und Session-Name fallen damit weg. `/quiet` schaltet den Rahmen
+komplett zurück: eingebauter Footer, Working-Indikator wieder an.
+
+> **Beim Entwickeln an phi:** wer pi *in diesem Repo* startet, lädt die
+> Projekt-Extension `.pi/extensions/quiet` **und** den globalen Symlink auf
+> dieselbe Datei. Zwei Registrierungen machen aus `/quiet` ein `/quiet:1`, und
+> `/quiet` landet dann als Text beim Modell. quiet-mode erkennt das, lädt sich
+> nur einmal und warnt beim Start.
+
 ## Was phi anders macht
 
 ### Im Vergleich zu pi

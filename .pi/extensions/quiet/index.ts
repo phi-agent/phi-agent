@@ -15,8 +15,17 @@ import { Box, Container, Text } from "@earendil-works/pi-tui";
 import { iconFor, isCollapsible } from "./icons.ts";
 import { endAssistantMessage, iconRow, join, markError, startGroup, startTurn, type Group } from "./grouping.ts";
 import { trimThinking } from "./thinking.ts";
+import { createFooter } from "./footer.ts";
 
 let enabled = true;
+
+/**
+ * Der Extension-Context des laufenden Turns. Der Footer wird einmal gesetzt,
+ * rendert aber über die ganze Session — er braucht also einen Weg zum
+ * aktuellen Context. Aufgefrischt bei den Events, die Modell, Level oder
+ * Kontext ändern.
+ */
+let currentCtx: any;
 
 /** Erste nicht-leere Textzeile eines Tool-Ergebnisses, gekappt. */
 function firstLine(result: any, limit = 100): string {
@@ -40,7 +49,30 @@ function framed(theme: any, child: any, isPartial: boolean, isError: boolean) {
 	return box;
 }
 
+/**
+ * Wird diese Datei zweimal geladen?
+ *
+ * Passiert, wenn pi in diesem Repo läuft: dann lädt die Projekt-Extension
+ * `.pi/extensions/quiet` und zusätzlich der globale Symlink auf dieselbe Datei.
+ * pi nummeriert gleichnamige Befehle dann zu `quiet:1` und `quiet:2` — und
+ * `/quiet` allein kennt es nicht mehr, also landet der Text beim Modell.
+ *
+ * Zwei Modulinstanzen teilen sich keinen Zustand, deshalb der Umweg über
+ * globalThis. Die zweite Instanz merkt sich nur, dass es sie gibt; die erste
+ * meldet es beim Sessionstart.
+ */
+const INSTANCE = Symbol.for("phi.quiet.instance");
+const DUPLICATE = Symbol.for("phi.quiet.duplicate");
+
 export default function (pi: ExtensionAPI) {
+	const globals = globalThis as any;
+	if (globals[INSTANCE]) {
+		globals[DUPLICATE] = true;
+		return;
+	}
+	globals[INSTANCE] = true;
+	let warnedDuplicate = false;
+
 	/** Enthält die Nachricht sichtbaren Text oder Thinking? */
 	const hasProse = (message: any): boolean =>
 		(message?.content ?? []).some((p: any) => p?.type === "text" || p?.type === "thinking");
@@ -62,10 +94,49 @@ export default function (pi: ExtensionAPI) {
 		endAssistantMessage(hasProse(event.message));
 	});
 
+	// ── Rahmen: Working-Indikator aus, eigener Footer ─────────────────────────
+	// Der Indikator flackert bei schnellen Tools nur; dass eine Antwort
+	// unterwegs ist, sieht man am Text selbst.
+	const installShell = (ctx: any) => {
+		if (!ctx?.ui) return;
+		currentCtx = ctx;
+		ctx.ui.setWorkingVisible(false);
+		ctx.ui.setFooter((_tui: any, theme: any, footerData: any) =>
+			createFooter(theme, { getCtx: () => currentCtx, footerData }),
+		);
+	};
+
+	/** Zurück auf pi-Standard: eingebauter Footer, Indikator wieder an. */
+	const removeShell = (ctx: any) => {
+		if (!ctx?.ui) return;
+		ctx.ui.setFooter(undefined);
+		ctx.ui.setWorkingVisible(true);
+	};
+
+	pi.on("session_start", (_event: any, ctx: any) => {
+		if (enabled) installShell(ctx);
+		if (globals[DUPLICATE] && !warnedDuplicate) {
+			warnedDuplicate = true; // session_start feuert mehrfach, die Warnung nicht
+			ctx.ui?.notify?.(
+				"quiet-mode ist zweimal geladen (Projekt + global) — /quiet heißt deshalb /quiet:1. Eine der beiden Kopien entfernen.",
+				"warning",
+			);
+		}
+	});
+	for (const event of ["model_select", "thinking_level_select", "agent_start", "agent_end"]) {
+		pi.on(event as any, (_event: any, ctx: any) => {
+			currentCtx = ctx;
+		});
+	}
+
 	pi.registerCommand("quiet", {
 		description: "quiet-mode an/aus — Tool-Icons statt Boxen, Thinking auf einen Satz",
 		handler: async (_args: string, ctx: any) => {
 			enabled = !enabled;
+			// Der Rahmen gehört dazu: aus heißt auch eingebauter Footer und
+			// sichtbarer Indikator zurück.
+			if (enabled) installShell(ctx);
+			else removeShell(ctx);
 			ctx.ui.notify(
 				`quiet-mode ${enabled ? "an" : "aus"} — gilt ab dem nächsten Tool-Aufruf`,
 				"info",

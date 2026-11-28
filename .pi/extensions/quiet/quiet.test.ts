@@ -11,6 +11,7 @@ import {
 } from "./grouping.ts";
 import { isCollapsible, iconFor, THINKING_ICON } from "./icons.ts";
 import { trimThinking } from "./thinking.ts";
+import { createFooter, formatContext, formatCost, formatTokens, thinkingBars } from "./footer.ts";
 
 const noop = () => {};
 
@@ -222,5 +223,107 @@ describe("thinking", () => {
 		expect(trimThinking("```js\nconst x = 1;\n``` Danach geht es weiter.", 100)).toBe(
 			`${THINKING_ICON} Danach geht es weiter.`,
 		);
+	});
+});
+
+describe("footer", () => {
+	const theme: any = { fg: (_key: string, text: string) => text };
+	const flat = (lines: string[]) => lines.map((l) => l.replace(/\s+/g, " ").trim());
+
+	const ctx = (over: any = {}) => ({
+		model: { provider: "deepseek", id: "deepseek-flash", contextWindow: 1000000 },
+		thinkingLevel: over.level ?? "high",
+		getContextUsage: () => ({
+			tokens: over.tokens === undefined ? 310000 : over.tokens,
+			contextWindow: 1000000,
+			percent: over.percent === undefined ? 31 : over.percent,
+		}),
+		sessionManager: {
+			getEntries: () => over.entries ?? [],
+			getLeafId: () => "leaf",
+			getSessionId: () => "s1",
+			getCwd: () => over.cwd ?? `${process.env.HOME}/projects/phi-agent`,
+		},
+	});
+
+	it("zeigt zwei Zeilen", () => {
+		expect(createFooter(theme, { getCtx: () => ctx() }).render(80)).toHaveLength(2);
+	});
+
+	it("erste Zeile: provider/model, Balken, Kontext, Kosten", () => {
+		const [first] = flat(createFooter(theme, { getCtx: () => ctx() }).render(80));
+		expect(first).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M $0.00");
+	});
+
+	it("zweite Zeile: cwd mit ~ statt Home", () => {
+		const second = flat(createFooter(theme, { getCtx: () => ctx() }).render(80))[1];
+		expect(second).toBe("~/projects/phi-agent");
+	});
+
+	it("lässt die Balken weg, wenn Thinking aus ist", () => {
+		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ level: "off" }) }).render(80));
+		expect(first).toBe("deepseek/deepseek-flash • 310k/1M $0.00");
+	});
+
+	it("zeigt Cache-Treffer und Kosten aus den Einträgen", () => {
+		const entries = [
+			{ type: "message", message: { role: "assistant", usage: { input: 1000, output: 1, cacheRead: 1000, cacheWrite: 0, cost: { total: 0.004 } } } },
+			{ type: "message", message: { role: "assistant", usage: { input: 2000, output: 1, cacheRead: 6000, cacheWrite: 100, cost: { total: 0.0081 } } } },
+		];
+		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ entries }) }).render(90));
+		// letzter Assistant: 6000 / (2000+6000+100) = 74,07 %
+		expect(first).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M • ↻74.1% $0.01");
+	});
+
+	it("zeigt ?/ wenn die Token-Zahl unbekannt ist", () => {
+		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ tokens: null, percent: null }) }).render(80));
+		expect(first).toContain("?/1M");
+	});
+
+	it("bricht auf die Breite um, ohne zu werfen", () => {
+		const lines = createFooter(theme, { getCtx: () => ctx() }).render(20);
+		for (const line of lines) expect(line.length).toBeLessThanOrEqual(30);
+	});
+
+	it("stürzt nicht ab, wenn der Context nur Daten enthält", () => {
+		// Print-Modus: der Context ist eine Momentaufnahme ohne Methoden.
+		const snapshot = {
+			model: { provider: "deepseek", id: "deepseek-flash", contextWindow: 1000000 },
+			thinkingLevel: "medium",
+			getContextUsage: () => ({ tokens: 0, contextWindow: 1000000, percent: 0 }),
+			sessionManager: { cwd: "/tmp", byId: new Map() },
+		};
+		const lines = createFooter(theme, { getCtx: () => snapshot }).render(60);
+		expect(lines).toHaveLength(2);
+		expect(flat(lines)[0]).toContain("▁▄");
+		expect(flat(lines)[1]).toBe("/tmp");
+	});
+
+	it("rendert nichts ohne Context", () => {
+		expect(createFooter(theme, { getCtx: () => undefined }).render(80)).toEqual([]);
+	});
+
+	it("Balken: low ein, medium zwei, high drei, off keiner", () => {
+		expect(thinkingBars("low")).toBe("▁");
+		expect(thinkingBars("medium")).toBe("▁▄");
+		expect(thinkingBars("high")).toBe("▁▄█");
+		expect(thinkingBars("xhigh")).toBe("▁▄█");
+		expect(thinkingBars("max")).toBe("▁▄█");
+		expect(thinkingBars("off")).toBe("");
+		expect(thinkingBars(undefined)).toBe("");
+	});
+
+	it("Kosten: 0, unter einem Cent, normale Beträge", () => {
+		expect(formatCost(0)).toBe("$0.00");
+		expect(formatCost(0.004)).toBe("<$0.01");
+		expect(formatCost(0.0123)).toBe("$0.01");
+		expect(formatCost(1.2399)).toBe("$1.24");
+	});
+
+	it("Token-Zahlen ohne überflüssiges .0", () => {
+		expect(formatTokens(1000000)).toBe("1M");
+		expect(formatTokens(310000)).toBe("310k");
+		expect(formatTokens(4200)).toBe("4.2k");
+		expect(formatContext(null, 1000000)).toBe("?/1M");
 	});
 });
