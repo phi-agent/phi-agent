@@ -34,13 +34,13 @@ Warum noch eine Pi-Distribution? Weil:
 **Voraussetzung:** Node.js ≥ 22.19.0
 
 ```bash
-npm install -g @mounta11n/phi-agent
+npm install -g @phi-agent/phi-agent
 ```
 
 Oder mit bun:
 
 ```bash
-bun add -g @mounta11n/phi-agent
+bun add -g @phi-agent/phi-agent
 ```
 
 ## Verwendung
@@ -151,7 +151,7 @@ phi versteckt nichts — es hat eine Voreinstellung.
 | Sprache | Englisch | Deutsch |
 | Backend | llama.cpp + Ollama + LM Studio | llama.cpp + llamafile (kein Ollama-Support) |
 | Zielgruppe | Forschung / Benchmark-Enthusiasten | Persönlicher Alltagsgebrauch |
-| Coding | Primärfokus | Empfohlen: little-coder stattdessen nutzen |
+| Coding | Primärfokus | Wird nicht empfohlen. Nimm lieber little-coder |
 
 ## Projektstruktur
 
@@ -187,6 +187,22 @@ phi-agent/
 └── NOTICE                     # Lizenz-Hinweise
 ```
 
+## Danksagung
+
+phi steht auf den Schultern von Riesen. Ein tief empfundenes Dankeschön an:
+
+- **[Mario Zechner](https://mariozechner.at)** — für [pi](https://pi.dev), das minimalistische, aber mächtige
+  Agent-Substrat. Pi ist das Fundament, auf dem alles gebaut ist.
+- **[Itay Inbar](https://github.com/itayinbarr)** — für [little-coder](https://github.com/itayinbarr/little-coder),
+  dessen kluge Architektur und Forschung zu Scaffold-Model-Fit die Grundlage
+  für die meisten Extensions in phi bilden. Ohne little-coder gäbe es phi nicht.
+- **[DeepSeek](https://deepseek.com)** — das Modell DeepSeek-v4-Flash, das
+  mir hier als Copilot zur Seite steht. Ich muss nur anleiten, überprüfen
+  und koordinieren — den ganzen Code, die Dokumentation und die Architektur
+  schreibt der KI-Assistent für mich. Das ist der Traum eines jeden Hobby-Entwicklers.
+
+Beide Hauptprojekte (pi und little-coder) sind unter Apache 2.0 lizenziert.
+
 ## Lizenz
 
 Apache 2.0 — siehe [LICENSE](LICENSE) und [NOTICE](NOTICE).
@@ -197,3 +213,4 @@ liegen in den jeweiligen Paketen.
 
 [pi]: https://pi.dev
 [little-coder]: https://github.com/itayinbarr/little-coder
+[phi]: https://github.com/phi-agent/phi-agent
