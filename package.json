@@ -19,6 +19,7 @@
   "files": [
     ".pi/extensions/",
     "!.pi/extensions/**/*.test.ts",
+    ".pi/themes/",
     ".pi/settings.json",
     "bin/",
     "AGENTS.md",

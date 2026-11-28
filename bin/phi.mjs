@@ -261,17 +261,7 @@ if (process.env.PI_SKIP_VERSION_CHECK === undefined) {
 
 // ---- 7. quietStartup + lastChangelogVersion in pi's globalen Settings setzen ----
 try {
-  const agentDirEnv = process.env.PI_CODING_AGENT_DIR;
-  let agentDir;
-  if (agentDirEnv && agentDirEnv.trim().length > 0) {
-    agentDir = agentDirEnv === "~"
-      ? homedir()
-      : agentDirEnv.startsWith("~/")
-        ? homedir() + agentDirEnv.slice(1)
-        : agentDirEnv;
-  } else {
-    agentDir = join(homedir(), ".pi", "agent");
-  }
+  const agentDir = resolveAgentDir();
   mkdirSync(agentDir, { recursive: true });
   const globalSettingsPath = join(agentDir, "settings.json");
   let globalSettings = {};
@@ -294,7 +284,33 @@ try {
     // ignorieren
   }
 
+  // Themes mitliefern. Nur kopieren, was noch nicht da ist — eine eigene
+  // Anpassung des Nutzers soll ein phi-Update überleben.
+  const themeSrc = join(pkgRoot, ".pi", "themes");
+  const themeDest = join(agentDir, "themes");
+  let seededThemes = 0;
+  if (existsSync(themeSrc)) {
+    mkdirSync(themeDest, { recursive: true });
+    for (const name of readdirSync(themeSrc)) {
+      if (!name.endsWith(".json")) continue;
+      const target = join(themeDest, name);
+      if (existsSync(target)) continue;
+      try {
+        writeFileSync(target, readFileSync(join(themeSrc, name)));
+        seededThemes++;
+      } catch {
+        // Best-Effort; ohne Theme startet pi auch
+      }
+    }
+  }
+
   let mutated = false;
+  // Theme nur setzen, wenn noch keins gewählt wurde. Eine bewusste Wahl
+  // (etwa "system" für Terminal-Farben) wird nicht überschrieben.
+  if (globalSettings.theme === undefined && seededThemes > 0) {
+    globalSettings.theme = "phi-light/phi-dark";
+    mutated = true;
+  }
   if (globalSettings.quietStartup !== true) {
     globalSettings.quietStartup = true;
     mutated = true;
