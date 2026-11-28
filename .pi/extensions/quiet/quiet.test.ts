@@ -11,7 +11,7 @@ import {
 } from "./grouping.ts";
 import { isCollapsible, iconFor, THINKING_ICON } from "./icons.ts";
 import { trimThinking } from "./thinking.ts";
-import { createFooter, formatContext, formatCost, formatTokens, thinkingBars } from "./footer.ts";
+import { createFooter, folderName, formatContext, formatCost, formatTokens, thinkingBars } from "./footer.ts";
 
 const noop = () => {};
 
@@ -192,11 +192,11 @@ describe("thinking", () => {
 		expect(trimThinking("Ein Satz.", 100)).toBe(`${THINKING_ICON} Ein Satz.`);
 	});
 
-	it("kürzt auf das Budget aus drei Zeilen", () => {
+	it("kürzt auf das Budget aus zwei Zeilen", () => {
 		const width = 60;
 		const out = trimThinking(long, width);
 		const body = out.slice(`${THINKING_ICON} `.length);
-		expect(body.length).toBeLessThanOrEqual(3 * width - `${THINKING_ICON} `.length);
+		expect(body.length).toBeLessThanOrEqual(2 * width - `${THINKING_ICON} `.length);
 		expect(out.endsWith("…")).toBe(true);
 	});
 
@@ -242,47 +242,47 @@ describe("footer", () => {
 			getEntries: () => over.entries ?? [],
 			getLeafId: () => "leaf",
 			getSessionId: () => "s1",
-			getCwd: () => over.cwd ?? `${process.env.HOME}/projects/phi-agent`,
+			getCwd: () => over.cwd ?? "/Users/yazan/projects/phi-agent",
 		},
 	});
 
-	it("zeigt zwei Zeilen", () => {
-		expect(createFooter(theme, { getCtx: () => ctx() }).render(80)).toHaveLength(2);
+	it("bleibt bei einer Zeile", () => {
+		expect(createFooter(theme, { getCtx: () => ctx() }).render(80)).toHaveLength(1);
 	});
 
-	it("erste Zeile: provider/model, Balken, Kontext, Kosten", () => {
-		const [first] = flat(createFooter(theme, { getCtx: () => ctx() }).render(80));
-		expect(first).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M $0.00");
-	});
-
-	it("zweite Zeile: cwd mit ~ statt Home", () => {
-		const second = flat(createFooter(theme, { getCtx: () => ctx() }).render(80))[1];
-		expect(second).toBe("~/projects/phi-agent");
+	it("eine Zeile: Modell, Balken, Kontext, Kosten, Ordnername", () => {
+		const [line] = flat(createFooter(theme, { getCtx: () => ctx() }).render(80));
+		expect(line).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M • $0.00 phi-agent");
 	});
 
 	it("lässt die Balken weg, wenn Thinking aus ist", () => {
-		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ level: "off" }) }).render(80));
-		expect(first).toBe("deepseek/deepseek-flash • 310k/1M $0.00");
+		const [line] = flat(createFooter(theme, { getCtx: () => ctx({ level: "off" }) }).render(80));
+		expect(line).toBe("deepseek/deepseek-flash • 310k/1M • $0.00 phi-agent");
 	});
 
-	it("zeigt Cache-Treffer und Kosten aus den Einträgen", () => {
+	it("Cache-Treffer vor den Kosten, mit Leerzeichen hinter dem Symbol", () => {
 		const entries = [
 			{ type: "message", message: { role: "assistant", usage: { input: 1000, output: 1, cacheRead: 1000, cacheWrite: 0, cost: { total: 0.004 } } } },
 			{ type: "message", message: { role: "assistant", usage: { input: 2000, output: 1, cacheRead: 6000, cacheWrite: 100, cost: { total: 0.0081 } } } },
 		];
-		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ entries }) }).render(90));
+		const [line] = flat(createFooter(theme, { getCtx: () => ctx({ entries }) }).render(90));
 		// letzter Assistant: 6000 / (2000+6000+100) = 74,07 %
-		expect(first).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M • ↻74.1% $0.01");
+		expect(line).toBe("deepseek/deepseek-flash ▁▄█ • 310k/1M • ↻ 74.1% • $0.01 phi-agent");
 	});
 
 	it("zeigt ?/ wenn die Token-Zahl unbekannt ist", () => {
-		const [first] = flat(createFooter(theme, { getCtx: () => ctx({ tokens: null, percent: null }) }).render(80));
-		expect(first).toContain("?/1M");
+		const [line] = flat(createFooter(theme, { getCtx: () => ctx({ tokens: null, percent: null }) }).render(80));
+		expect(line).toContain("?/1M");
 	});
 
-	it("bricht auf die Breite um, ohne zu werfen", () => {
-		const lines = createFooter(theme, { getCtx: () => ctx() }).render(20);
-		for (const line of lines) expect(line.length).toBeLessThanOrEqual(30);
+	it("passt in die Breite, ohne zu werfen", () => {
+		const lines = createFooter(theme, { getCtx: () => ctx() }).render(24);
+		expect(lines).toHaveLength(1);
+		expect(lines[0].replace(/\x1b\[[0-9;]*m/g, "").length).toBeLessThanOrEqual(24);
+	});
+
+	it("rendert nichts ohne Context", () => {
+		expect(createFooter(theme, { getCtx: () => undefined }).render(80)).toEqual([]);
 	});
 
 	it("stürzt nicht ab, wenn der Context nur Daten enthält", () => {
@@ -293,14 +293,9 @@ describe("footer", () => {
 			getContextUsage: () => ({ tokens: 0, contextWindow: 1000000, percent: 0 }),
 			sessionManager: { cwd: "/tmp", byId: new Map() },
 		};
-		const lines = createFooter(theme, { getCtx: () => snapshot }).render(60);
-		expect(lines).toHaveLength(2);
-		expect(flat(lines)[0]).toContain("▁▄");
-		expect(flat(lines)[1]).toBe("/tmp");
-	});
-
-	it("rendert nichts ohne Context", () => {
-		expect(createFooter(theme, { getCtx: () => undefined }).render(80)).toEqual([]);
+		const [line] = flat(createFooter(theme, { getCtx: () => snapshot }).render(60));
+		expect(line).toContain("▁▄");
+		expect(line.endsWith("tmp")).toBe(true);
 	});
 
 	it("Balken: low ein, medium zwei, high drei, off keiner", () => {
@@ -313,11 +308,19 @@ describe("footer", () => {
 		expect(thinkingBars(undefined)).toBe("");
 	});
 
-	it("Kosten: 0, unter einem Cent, normale Beträge", () => {
+	it("Kosten werden gerundet, kein kleiner-als-Zeichen", () => {
 		expect(formatCost(0)).toBe("$0.00");
-		expect(formatCost(0.004)).toBe("<$0.01");
+		expect(formatCost(0.004)).toBe("$0.00");
 		expect(formatCost(0.0123)).toBe("$0.01");
 		expect(formatCost(1.2399)).toBe("$1.24");
+		expect(formatCost(0.004)).not.toContain("<");
+	});
+
+	it("Ordnername statt Pfad", () => {
+		expect(folderName("/Users/yazan/projects/phi-agent", "/Users/yazan")).toBe("phi-agent");
+		expect(folderName("/Users/yazan/", "/Users/yazan")).toBe("~");
+		expect(folderName("/tmp", "/Users/yazan")).toBe("tmp");
+		expect(folderName("/", "/Users/yazan")).toBe("~");
 	});
 
 	it("Token-Zahlen ohne überflüssiges .0", () => {

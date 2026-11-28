@@ -10,7 +10,8 @@
 import { THINKING_ICON } from "./icons.ts";
 
 /** Wie viele Zeilen Vorschau stehen bleiben. */
-const LINES = 3;
+export const PREVIEW_LINES = 2;
+const LINES = PREVIEW_LINES;
 
 /**
  * Kürzt Thinking auf etwa `LINES` Zeilen.

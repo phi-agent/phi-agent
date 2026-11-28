@@ -74,8 +74,12 @@ export function fitWidth(text: string, width: number, suffix = ""): string {
 	return `${out}${reset}${suffix}`;
 }
 
-/** Cache-Trefferquote. Ein Zeichen, hier zentral änderbar. */
-export const CACHE_ICON = "↻";
+/**
+ * Cache-Trefferquote. Ein Zeichen, hier zentral änderbar.
+ * Das Leerzeichen gehört ins Präfix: das Glyph sitzt sonst direkt an der Zahl
+ * und wirkt wie ein einziges Zeichen (`↻99.8%`).
+ */
+export const CACHE_ICON = "↻ ";
 
 /** Trennzeichen zwischen den Gruppen. */
 const SEP = " • ";
@@ -116,12 +120,11 @@ export function formatTokens(count: number): string {
 }
 
 /**
- * Kosten auf zwei Stellen, wie gewünscht. Beträge unter einem halben Cent
- * werden als "<$0.01" gezeigt statt als irreführendes "$0.00".
+ * Kosten auf zwei Stellen, schlicht gerundet. Kein "<" davor: bei diesem
+ * Betrag ist die dritte Stelle ohnehin die unwichtigste Zahl im Fenster.
  */
 export function formatCost(cost: number): string {
 	if (!Number.isFinite(cost) || cost <= 0) return "$0.00";
-	if (cost < 0.005) return "<$0.01";
 	return `$${cost.toFixed(2)}`;
 }
 
@@ -129,6 +132,17 @@ export function formatCost(cost: number): string {
 export function formatContext(tokens: number | null | undefined, window: number): string {
 	const max = formatTokens(window);
 	return `${tokens === null || tokens === undefined ? "?" : formatTokens(tokens)}/${max}`;
+}
+
+/**
+ * Nur der Ordnername, nicht der ganze Pfad. Zu Hause steht dort "~" — der
+ * eigene Benutzername sagt weniger als das Zeichen für "hier bin ich".
+ */
+export function folderName(cwd: string, home = process.env.HOME): string {
+	const clean = cwd.replace(/[\\/]+$/, "");
+	if (home && (clean === home || clean === "")) return "~";
+	const parts = clean.split(/[\\/]/);
+	return parts[parts.length - 1] || "~";
 }
 
 /** Mehrfach-Spaces und Steuerzeichen raus, damit die Zeile nicht umbricht. */
@@ -207,24 +221,20 @@ export function createFooter(theme: any, sources: FooterSources) {
 			// gibt, sonst klebte der Kontext direkt am Namen.
 			const group: string[] = [contextPart];
 			if (total.hit !== undefined) group.push(dim(`${CACHE_ICON}${total.hit.toFixed(1)}%`));
+			group.push(dim(formatCost(total.cost)));
 
-			const left = `${dim(oneLine(name))}${bars ? ` ${dim(bars)}` : ""}${SEP}${group.join(SEP)}`;
-			const right = dim(formatCost(total.cost));
-
-			// Passt die Zeile nicht, fliegt zuerst der Preis raus, dann der Rest —
-			// besser eine gekürzte Zeile als ein umgebrochener Rahmen.
-			let gap = Math.max(1, width - displayWidth(left) - displayWidth(right));
-			let first = left + " ".repeat(gap) + right;
-			if (displayWidth(first) > width) first = fitWidth(left, width, ` ${right}`);
-
-			// Zeile 2: Arbeitsverzeichnis, Home als ~.
 			const sm = ctx.sessionManager ?? {};
 			const cwd = String(sm.getCwd?.() ?? sm.cwd ?? process.cwd());
-			const home = process.env.HOME;
-			const shown = home && cwd.startsWith(home) ? `~${cwd.slice(home.length)}` : cwd;
-			const second = fitWidth(dim(oneLine(shown)), width, dim("…"));
 
-			return [first, second];
+			const left = `${dim(oneLine(name))}${bars ? ` ${dim(bars)}` : ""}${SEP}${group.join(SEP)}`;
+			const right = dim(folderName(cwd));
+
+			// Eine Zeile. Der Ordnername sitzt rechts; passt er nicht mehr hin,
+			// fällt er weg, bevor die Zeile umbricht.
+			let gap = Math.max(1, width - displayWidth(left) - displayWidth(right));
+			let line = left + " ".repeat(gap) + right;
+			if (displayWidth(line) > width) line = fitWidth(left, width);
+			return [line];
 		},
 		dispose() {},
 	};

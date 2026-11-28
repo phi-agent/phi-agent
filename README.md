@@ -167,7 +167,7 @@ Was gilt:
 | Tool läuft oder fertig | nichts ändert sich, kein „Running…", kein Timer |
 | Tool mit Fehler | eigene rote Zeile, `✗` zusätzlich in der Icon-Zeile |
 | `ctrl+e` | volle Original-Ausgabe, in der gewohnten Box |
-| Thinking | standardmäßig **zu**: eine Zeile „Thinking…". `ctrl+t` klappt auf, dann drei Zeilen Vorschau mit `⋯` |
+| Thinking | aufgeklappt, aber auf **zwei Zeilen** gekürzt, `⋯` davor. `ctrl+t` zeigt den vollen Block |
 | `ask_user_question`, `todo`, `intercom`, `codemode` | **immer voll sichtbar** — Inhalte gehören nicht hinter ein Symbol |
 | Wiederhergestellte Session | eine Icon-Zeile pro Tool, keine falsche Sammelzeile |
 
@@ -177,10 +177,10 @@ Technisch ist das kein Patch und kein Fork: pi lässt ein Tool, das sich selbst
 rahmt (`renderShell: "self"`), auf Höhe **null** rendern. Das erste Tool einer
 Gruppe malt die Zeile, alle weiteren melden sich dort an und rendern nichts.
 
-phi setzt `hideThinkingBlock: true` beim ersten Start (nur wenn der Schlüssel
-fehlt). Deshalb steht standardmäßig nur „Thinking…" da. Mit `ctrl+t` wird das
-Denken ausgeklappt — dann greift der Transformer und kürzt auf drei Zeilen mit
-`⋯` davor. Der Toggle wird gespeichert und überlebt den Neustart.
+Thinking bleibt aufgeklappt (`hideThinkingBlock: false`, pi-Standard), wird aber
+auf zwei Zeilen gekürzt: das Budget ist `2 × verfügbare Breite`, geschnitten an
+der letzten Wortgrenze, mit `⋯` davor. `ctrl+t` schaltet auf den vollen Block um
+— gespeichert und neustartfest.
 
 ### Rahmen: kein Indikator, eigener Footer
 
@@ -188,11 +188,10 @@ Während das Modell arbeitet, gibt es **keine** „Working"-Zeile mehr. Dass ein
 Antwort unterwegs ist, sieht man am Text selbst. Bei schnellen Tools hat der
 Spinner ohnehin nur geflackert.
 
-Der Footer ist auf zwei Zeilen eingedampft:
+Der Footer ist eine einzige Zeile:
 
 ```
-deepseek/deepseek-flash ▁▄█ • 12k/1M • ↻98.0%                            <$0.01
-~/projects/phi-agent
+deepseek/deepseek-flash ▁▄█ • 12k/1M • ↻ 98.0% • $0.79                phi-agent
 ```
 
 | Teil | Bedeutung |
@@ -200,9 +199,9 @@ deepseek/deepseek-flash ▁▄█ • 12k/1M • ↻98.0%                       
 | `provider/model` | wo die letzte Antwort herkam |
 | `▁` `▁▄` `▁▄█` | Thinking-Level: low, medium, high/xhigh/max. Bei `off` steht nichts da |
 | `12k/1M` | Kontext aus/genutzt. Wird gelb ab 70 %, rot ab 90 % |
-| `↻98.0%` | Cache-Trefferquote der letzten Antwort |
-| `<$0.01` | Kosten der Session. Unter einem halben Cent steht `<` davor statt `$0.00` |
-| Zeile 2 | Arbeitsverzeichnis, Home als `~` |
+| `↻ 98.0%` | Cache-Trefferquote der letzten Antwort |
+| `$0.79` | Kosten der Session, auf zwei Stellen gerundet |
+| `phi-agent` | aktueller Ordner, rechtsbündig. Zu Hause steht dort `~` |
 
 Git-Branch und Session-Name fallen damit weg. `/quiet` schaltet den Rahmen
 komplett zurück: eingebauter Footer, Working-Indikator wieder an.
