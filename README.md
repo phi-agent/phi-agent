@@ -167,7 +167,7 @@ Was gilt:
 | Tool läuft oder fertig | nichts ändert sich, kein „Running…", kein Timer |
 | Tool mit Fehler | eigene rote Zeile, `✗` zusätzlich in der Icon-Zeile |
 | `ctrl+e` | volle Original-Ausgabe, in der gewohnten Box |
-| Thinking | erste drei Zeilen, gedimmt, Symbol `⋯` davor |
+| Thinking | standardmäßig **zu**: eine Zeile „Thinking…". `ctrl+t` klappt auf, dann drei Zeilen Vorschau mit `⋯` |
 | `ask_user_question`, `todo`, `intercom`, `codemode` | **immer voll sichtbar** — Inhalte gehören nicht hinter ein Symbol |
 | Wiederhergestellte Session | eine Icon-Zeile pro Tool, keine falsche Sammelzeile |
 
@@ -177,8 +177,10 @@ Technisch ist das kein Patch und kein Fork: pi lässt ein Tool, das sich selbst
 rahmt (`renderShell: "self"`), auf Höhe **null** rendern. Das erste Tool einer
 Gruppe malt die Zeile, alle weiteren melden sich dort an und rendern nichts.
 
-Voraussetzung ist `hideThinkingBlock: false` in den pi-Settings — sonst hat der
-Thinking-Transformer nichts zu rendern.
+phi setzt `hideThinkingBlock: true` beim ersten Start (nur wenn der Schlüssel
+fehlt). Deshalb steht standardmäßig nur „Thinking…" da. Mit `ctrl+t` wird das
+Denken ausgeklappt — dann greift der Transformer und kürzt auf drei Zeilen mit
+`⋯` davor. Der Toggle wird gespeichert und überlebt den Neustart.
 
 ## Was phi anders macht
 

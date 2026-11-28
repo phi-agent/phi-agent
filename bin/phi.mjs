@@ -315,6 +315,13 @@ try {
     globalSettings.quietStartup = true;
     mutated = true;
   }
+  // Thinking-Blöcke standardmäßig zu: eine Zeile "Thinking…" statt eines
+  // ausufernden Denk-Blocks. Nur seeden, wenn nicht gesetzt — ctrl+t schreibt
+  // den Schlüssel, und diese Wahl soll den Neustart überleben.
+  if (globalSettings.hideThinkingBlock === undefined) {
+    globalSettings.hideThinkingBlock = true;
+    mutated = true;
+  }
   if (bundledPiVersion && globalSettings.lastChangelogVersion !== bundledPiVersion) {
     globalSettings.lastChangelogVersion = bundledPiVersion;
     mutated = true;
