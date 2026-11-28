@@ -49,3 +49,6 @@ export function isCollapsible(toolName: string): boolean {
   if (toolName in ICONS) return true;
   return COLLAPSE_UNKNOWN;
 }
+
+/** Präfix der Thinking-Zeile. */
+export const THINKING_ICON = "✻";

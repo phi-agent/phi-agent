@@ -13,7 +13,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Box, Container, Text } from "@earendil-works/pi-tui";
 import { iconFor, isCollapsible } from "./icons.ts";
-import { iconRow, join, markError, startGroup, type Group } from "./grouping.ts";
+import { iconRow, join, markError, mergeCurrentIntoPrevious, startGroup, startTurn, type Group } from "./grouping.ts";
 import { trimThinking } from "./thinking.ts";
 
 let enabled = true;
@@ -41,11 +41,26 @@ function framed(theme: any, child: any, isPartial: boolean, isError: boolean) {
 }
 
 export default function (pi: ExtensionAPI) {
-	// Eine neue Assistant-Nachricht beginnt eine neue Gruppe. Der Rhythmus ist
-	// damit: denken -> Symbole -> denken -> Symbole -> Antwort.
+	/** Enthält die Nachricht sichtbaren Text oder Thinking? */
+	const hasProse = (message: any): boolean =>
+		(message?.content ?? []).some((p: any) => p?.type === "text" || p?.type === "thinking");
+
+	// Eine neue Assistant-Nachricht beginnt eine Zeile. Der Rhythmus ist damit:
+	// denken -> Symbole -> denken -> Symbole -> Antwort.
 	pi.on("message_start", (event: any) => {
 		if (event?.message?.role === "assistant") startGroup();
 	});
+
+	// Hat die Nachricht nur Tool-Aufrufe (kein Thinking, kein Text), ist sie
+	// optisch Teil der Zeile darüber und wird eingeschmolzen. Sonst stünden die
+	// Symbole untereinander, sobald ein Modell Tool für Tool abarbeitet.
+	pi.on("message_end", (event: any) => {
+		if (event?.message?.role !== "assistant") return;
+		if (!hasProse(event.message)) mergeCurrentIntoPrevious();
+	});
+
+	// Sicherheitsnetz: über Turn-Grenzen hinweg wird nie verschmolzen.
+	pi.on("turn_start", () => startTurn());
 
 	pi.registerCommand("quiet", {
 		description: "quiet-mode an/aus — Tool-Icons statt Boxen, Thinking auf einen Satz",
@@ -82,8 +97,10 @@ export default function (pi: ExtensionAPI) {
 					ctx.state.quietGroup = group;
 					ctx.state.quietLeader = isLeader;
 				}
-				if (!ctx.state.quietLeader) return new Container();
-				return new Text(theme.fg("dim", iconRow(ctx.state.quietGroup as Group)), 0, 0);
+				const group = ctx.state.quietGroup as Group;
+				// Eingeschmolzen: diese Zeile gehört jetzt zur Zeile darüber.
+				if (group.mergedInto || !ctx.state.quietLeader) return new Container();
+				return new Text(theme.fg("dim", iconRow(group)), 0, 0);
 			},
 
 			renderResult(result: any, opts: any, theme: any, ctx: any) {

@@ -1,24 +1,27 @@
 // Gruppengrenzen und die gemeinsame Icon-Zeile.
 //
-// Eine Gruppe beginnt mit jeder Assistant-Nachricht. Das erste Tool der Gruppe
-// wird Leader und malt die Zeile; alle weiteren rendern auf Höhe 0 (siehe
-// index.ts: renderShell "self" plus leerer Container) und melden sich beim
-// Leader an, der sich neu malt, sobald ein Symbol dazukommt.
+// Eine Gruppe ist eine Zeile mit Symbolen. Das erste Tool der Gruppe wird
+// Leader und malt die Zeile; alle weiteren rendern auf Höhe 0 (siehe index.ts:
+// renderShell "self" plus leerer Container) und melden sich beim Leader an.
 //
-// Wichtig: jede Tool-Komponente merkt sich *ihre* Gruppe (in renderer state).
-// Würde die Zeile beim Rendern die globale "aktuelle" Gruppe lesen, dann
-// verschwände jede ältere Gruppe in dem Moment, in dem die nächste Assistant-
-// Nachricht beginnt — ein voller Repaint (Resize, Scrollen) würde den halben
-// Verlauf löschen.
+// Wann beginnt eine neue Gruppe? Naiv "pro Assistant-Nachricht" reicht nicht:
+// ein Modell, das eine Antwort ohne Thinking in Einzel-Tool-Aufrufen abarbeitet,
+// erzeugt dann eine Nachricht pro Tool — und die Symbole stehen untereinander
+// statt nebeneinander. Deshalb werden Nachrichten, die NUR Tool-Aufrufe
+// enthalten, in die vorige Gruppe eingeschmolzen. Sobald Thinking oder Text
+// dabei ist, beginnt eine neue Zeile: denken -> Symbole -> denken -> Symbole.
 //
-// Ohne aktive Assistant-Nachricht — etwa beim Wiederherstellen alter Sessions,
-// wo kein message_start mehr feuert — wird jede Zeile ihre eigene Gruppe.
+// Wichtig: jede Tool-Komponente merkt sich *ihre* Gruppe (im Renderer-State).
+// Würde die Zeile beim Rendern die globale "aktuelle" Gruppe lesen, verschwänden
+// ältere Gruppen beim nächsten Repaint.
 
 export interface Group {
 	order: string[];
 	icons: Map<string, string>;
 	errored: Set<string>;
 	invalidators: Map<string, () => void>;
+	/** Gesetzt, wenn diese Gruppe in eine frühere eingeschmolzen wurde. */
+	mergedInto?: Group;
 }
 
 function emptyGroup(): Group {
@@ -26,8 +29,18 @@ function emptyGroup(): Group {
 }
 
 let current: Group = emptyGroup();
+/** Die letzte Gruppe mit Inhalt — Ziel beim Einschmelzen. */
+let lastFilled: Group | undefined;
 
+/** Neue Assistant-Nachricht: die vorige Gruppe bleibt als Merge-Ziel erhalten. */
 export function startGroup(): void {
+	if (current.order.length > 0) lastFilled = current.mergedInto ?? current;
+	current = emptyGroup();
+}
+
+/** Neuer Turn: hart zurücksetzen, über Turn-Grenzen wird nie verschmolzen. */
+export function startTurn(): void {
+	lastFilled = undefined;
 	current = emptyGroup();
 }
 
@@ -50,11 +63,38 @@ export function join(
 	return { group: current, isLeader: current.order[0] === toolCallId };
 }
 
+/**
+ * Schmilzt die aktuelle Gruppe in die vorige ein. Wird gerufen, wenn eine
+ * Assistant-Nachricht nur Tool-Aufrufe enthielt — dann gehört sie optisch zur
+ * Zeile darüber, statt eine eigene zu öffnen.
+ */
+export function mergeCurrentIntoPrevious(): boolean {
+	const target = lastFilled;
+	if (!target || target.mergedInto || current.order.length === 0 || current === target) return false;
+
+	for (const id of current.order) {
+		target.order.push(id);
+		const icon = current.icons.get(id);
+		if (icon) target.icons.set(id, icon);
+		const invalidate = current.invalidators.get(id);
+		if (invalidate) target.invalidators.set(id, invalidate);
+	}
+	for (const id of current.errored) target.errored.add(id);
+
+	current.mergedInto = target;
+	lastFilled = target;
+
+	// Ziel neu malen (mehr Symbole) und die geschluckte Gruppe leeren.
+	refreshLeader(target);
+	refreshLeader(current);
+	return true;
+}
+
 /** Fehler eines Mitglieds vermerken, damit das ✗ in der Zeile erscheint. */
 export function markError(group: Group | undefined, toolCallId: string): void {
 	if (!group || group.errored.has(toolCallId)) return;
 	group.errored.add(toolCallId);
-	refreshLeader(group);
+	refreshLeader(group.mergedInto ?? group);
 }
 
 /**
@@ -69,8 +109,9 @@ function refreshLeader(group: Group): void {
 	if (invalidate) queueMicrotask(invalidate);
 }
 
-/** Die Zeile, wie der Leader sie malt. */
+/** Die Zeile, wie der Leader sie malt. Leer, wenn die Gruppe eingeschmolzen wurde. */
 export function iconRow(group: Group): string {
+	if (group.mergedInto) return "";
 	if (group.order.length === 0) return "";
 	let row = group.order.map((id) => group.icons.get(id) ?? "·").join(" ");
 	if (group.errored.size > 0) row += " ✗";

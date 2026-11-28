@@ -7,6 +7,8 @@
 // Voraussetzung: hideThinkingBlock: false in den pi-Settings. Mit true rendert
 // pi gar nichts, dann hat dieser Transformer nichts zu tun.
 
+import { THINKING_ICON } from "./icons.ts";
+
 const LIMIT = 120;
 
 export function trimThinking(markdown: string): string {
@@ -30,5 +32,5 @@ export function trimThinking(markdown: string): string {
 		truncated = true;
 	}
 
-	return `denkt: ${first}${truncated ? "…" : ""}`;
+	return `${THINKING_ICON} ${first}${truncated ? "…" : ""}`;
 }
