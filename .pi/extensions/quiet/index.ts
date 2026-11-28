@@ -13,7 +13,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Box, Container, Text } from "@earendil-works/pi-tui";
 import { iconFor, isCollapsible } from "./icons.ts";
-import { iconRow, join, markError, mergeCurrentIntoPrevious, startGroup, startTurn, type Group } from "./grouping.ts";
+import { endAssistantMessage, iconRow, join, markError, startGroup, startTurn, type Group } from "./grouping.ts";
 import { trimThinking } from "./thinking.ts";
 
 let enabled = true;
@@ -45,22 +45,22 @@ export default function (pi: ExtensionAPI) {
 	const hasProse = (message: any): boolean =>
 		(message?.content ?? []).some((p: any) => p?.type === "text" || p?.type === "thinking");
 
-	// Eine neue Assistant-Nachricht beginnt eine Zeile. Der Rhythmus ist damit:
-	// denken -> Symbole -> denken -> Symbole -> Antwort.
+	// turn_start ist hier der falsche Anker: pi zählt damit jeden LLM-Schritt,
+	// feuert also zwischen zwei Tool-Aufrufen. Ein Reset dort löst jede Gruppe
+	// sofort wieder auf und die Symbole stapeln sich. Die Grenze ist agent_start
+	// (eine Nutzer-Anfrage) plus jede User-Nachricht.
+	pi.on("agent_start", () => startTurn());
+
 	pi.on("message_start", (event: any) => {
-		if (event?.message?.role === "assistant") startGroup();
+		const role = event?.message?.role;
+		if (role === "user") startTurn();
+		else if (role === "assistant") startGroup();
 	});
 
-	// Hat die Nachricht nur Tool-Aufrufe (kein Thinking, kein Text), ist sie
-	// optisch Teil der Zeile darüber und wird eingeschmolzen. Sonst stünden die
-	// Symbole untereinander, sobald ein Modell Tool für Tool abarbeitet.
 	pi.on("message_end", (event: any) => {
 		if (event?.message?.role !== "assistant") return;
-		if (!hasProse(event.message)) mergeCurrentIntoPrevious();
+		endAssistantMessage(hasProse(event.message));
 	});
-
-	// Sicherheitsnetz: über Turn-Grenzen hinweg wird nie verschmolzen.
-	pi.on("turn_start", () => startTurn());
 
 	pi.registerCommand("quiet", {
 		description: "quiet-mode an/aus — Tool-Icons statt Boxen, Thinking auf einen Satz",

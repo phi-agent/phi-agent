@@ -4,6 +4,7 @@ import {
 	iconRow,
 	join,
 	markError,
+	endAssistantMessage,
 	mergeCurrentIntoPrevious,
 	startGroup,
 	startTurn,
@@ -14,7 +15,7 @@ import { trimThinking } from "./thinking.ts";
 const noop = () => {};
 
 describe("grouping", () => {
-	beforeEach(() => startGroup());
+	beforeEach(() => startTurn()); // voller Reset, auch das Merge-Ziel
 
 	it("macht das erste Tool zum Leader, alle weiteren zu Mitläufern", () => {
 		expect(join("a", "⚡", noop).isLeader).toBe(true);
@@ -62,7 +63,7 @@ describe("grouping", () => {
 });
 
 describe("grouping: Tool-only-Nachrichten verschmelzen", () => {
-	beforeEach(() => startGroup());
+	beforeEach(() => startTurn()); // voller Reset, auch das Merge-Ziel
 
 	it("hängt eine reine Tool-Nachricht an die vorige Zeile", () => {
 		const a = join("a", "⚡", noop).group;
@@ -112,6 +113,47 @@ describe("grouping: Tool-only-Nachrichten verschmelzen", () => {
 		join("a", "⚡", noop);
 		startGroup();
 		expect(mergeCurrentIntoPrevious()).toBe(false);
+	});
+});
+
+describe("endAssistantMessage", () => {
+	beforeEach(() => startTurn()); // voller Reset, auch das Merge-Ziel
+
+	it("schmilzt eine reine Tool-Nachricht in die Zeile darüber", () => {
+		const a = join("a", "⚡", noop).group;
+		startGroup();
+		const b = join("b", "☰", noop).group;
+
+		expect(endAssistantMessage(false)).toBe(true);
+		expect(iconRow(a)).toBe("⚡ ☰");
+		expect(iconRow(b)).toBe("");
+	});
+
+	it("lässt eine Nachricht mit Thinking getrennt stehen", () => {
+		const a = join("a", "⚡", noop).group;
+		startGroup();
+		const b = join("b", "☰", noop).group;
+
+		expect(endAssistantMessage(true)).toBe(false);
+		expect(iconRow(a)).toBe("⚡");
+		expect(iconRow(b)).toBe("☰");
+	});
+
+	it("macht aus einer reinen Thinking-Nachricht eine Trennlinie", () => {
+		join("a", "⚡", noop);
+		startGroup(); // Nachricht mit Thinking, ohne Tools
+		endAssistantMessage(true);
+		startGroup();
+
+		const c = join("c", "✎", noop).group;
+		expect(endAssistantMessage(false)).toBe(false);
+		expect(iconRow(c)).toBe("✎");
+	});
+
+	it("verträgt toolCall-only ohne vorige Gruppe", () => {
+		join("a", "⚡", noop);
+		expect(endAssistantMessage(false)).toBe(false);
+		expect(groupSize()).toBe(1);
 	});
 });
 

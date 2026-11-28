@@ -64,6 +64,26 @@ export function join(
 }
 
 /**
+ * Ende einer Assistant-Nachricht.
+ *
+ * - Nachricht mit Tool-Aufrufen, ohne Thinking/Text: die Symbole gehören zur
+ *   Zeile darüber (Modell arbeitet Tool für Tool ab) -> einschmelzen.
+ * - Nachricht mit Thinking/Text und ohne Tools: das ist eine Trennlinie.
+ *   Das Merge-Ziel wird verworfen, sonst würden Symbole einer späteren
+ *   Nachricht über der Denk-Zeile landen.
+ * - Nachricht mit Thinking/Text und Tools: die eigene Gruppe bleibt bestehen
+ *   und wird beim nächsten startGroup zum Ziel.
+ */
+export function endAssistantMessage(hadProse: boolean): boolean {
+	if (current.order.length === 0) {
+		if (hadProse) lastFilled = undefined;
+		return false;
+	}
+	if (hadProse) return false;
+	return mergeCurrentIntoPrevious();
+}
+
+/**
  * Schmilzt die aktuelle Gruppe in die vorige ein. Wird gerufen, wenn eine
  * Assistant-Nachricht nur Tool-Aufrufe enthielt — dann gehört sie optisch zur
  * Zeile darüber, statt eine eigene zu öffnen.
