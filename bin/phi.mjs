@@ -4,6 +4,7 @@
 // Funktioniert von jedem Arbeitsverzeichnis aus.
 
 import { spawn } from "node:child_process";
+import net from "node:net";
 import {
   existsSync,
   mkdirSync,
@@ -78,9 +79,78 @@ if (existsSync(extDir)) {
   }
 }
 
-// ---- 5. pi-Argumente zusammensetzen ----
+// ---- 5a. Modell-Scope: phis Provider-Haltung ----
+// phi ist local-first UND opinionated. Diese Liste ist der Default-Scope:
+// sie bestimmt, was im Modell-Picker und beim Cycling auftaucht.
+//
+// Sie steht *vor* userArgs, weil pi `--models` als Zuweisung parst (nicht als
+// Ergaenzung): ein eigenes `--models` des Nutzers ersetzt sie damit komplett.
+//
+// Reihenfolge zaehlt: ohne `--model` und ohne gespeicherten Default nimmt pi
+// das erste Modell im Scope. Steht der llama-server, beginnt die Liste lokal;
+// laeuft er nicht, beginnt sie remote — sonst scheitert der erste Start an
+// einem Server, den es nicht gibt.
+const SCOPE_REMOTE_FIRST = [
+  "deepseek/*",
+  "moonshotai/*",
+  "moonshotai-cn/*",
+  "kimi-coding/*",
+  "zai/*",
+  "zai-coding-cn/*",
+  "minimax/*",
+  "minimax-cn/*",
+  "ant-ling/*",
+  "qwen-token-plan*/*",
+  "xiaomi*/*",
+  "openrouter/*",
+];
+const SCOPE_LOCAL = ["llamacpp/*", "lmstudio/*"];
+
+/** Kurzer TCP-Test, ob am lokalen llama-server etwas lauscht. */
+function portOpen(host, port, timeoutMs = 250) {
+  return new Promise((resolvePort) => {
+    let settled = false;
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolvePort(value);
+    };
+    const socket = net.connect({ host, port });
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+  });
+}
+
+/** Port aus LLAMACPP_BASE_URL, sonst der Default aus models.json. */
+function localPort() {
+  const raw = process.env.LLAMACPP_BASE_URL;
+  if (raw) {
+    try {
+      return Number(new URL(raw).port) || 8888;
+    } catch {
+      // unbrauchbare URL — Default nehmen
+    }
+  }
+  return 8888;
+}
+
+async function modelScopeArgs() {
+  const override = process.env.PHI_MODEL_SCOPE;
+  if (override && override.trim().toLowerCase() === "off") return [];
+  if (override && override.trim().length > 0) return ["--models", override.trim()];
+
+  const localUp = await portOpen("127.0.0.1", localPort());
+  const patterns = localUp ? [...SCOPE_LOCAL, ...SCOPE_REMOTE_FIRST] : [...SCOPE_REMOTE_FIRST, ...SCOPE_LOCAL];
+  return ["--models", patterns.join(",")];
+}
+
+// ---- 5b. pi-Argumente zusammensetzen ----
 // --no-context-files : lokales AGENTS.md/CLAUDE.md ignorieren
 // --no-extensions    : pi's Auto-Discovery ausschalten; nur unsere -e Flags laden
+// --models           : Default-Scope aus 5a
 // --system-prompt    : <pkgRoot>/AGENTS.md laden
 //
 // Eigene Flags entfernen bevor wir an pi weiterleiten.
@@ -89,6 +159,7 @@ const agentsMd = join(pkgRoot, "AGENTS.md");
 const piArgs = [
   "--no-context-files",
   "--no-extensions",
+  ...(await modelScopeArgs()),
   ...(existsSync(agentsMd) ? ["--system-prompt", agentsMd] : []),
   ...extArgs,
   ...userArgs,

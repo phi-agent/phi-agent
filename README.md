@@ -102,10 +102,33 @@ Geschmack ist der ganze Sinn einer Distribution: eine Meinung, die schon
 entschieden ist, wenn du das Terminal öffnest. Wer sie nicht teilt, nimmt pi
 direkt. Das ist ausdrücklich in Ordnung.
 
-Überschreiben geht immer: `--model <provider>/<modell>` akzeptiert jedes
-Modell, für das ein Key gesetzt ist. phi versteckt nichts — es hat eine
-Voreinstellung. Stand heute ist das eine Empfehlung; die Auswahl als
-Default-Scope im Launcher zu bündeln ist vorgesehen.
+### Was der Launcher daraus macht
+
+`bin/phi.mjs` setzt diese Auswahl als Default-Scope für pi (`--models`). Ein
+Effekt: der Modell-Picker und das Cycling zeigen nur, was hier drinsteht.
+
+Die Reihenfolge ist nicht zufällig. Ohne `--model` und ohne gespeicherten
+Default nimmt pi das **erste** Modell im Scope — phi prüft darum beim Start
+kurz, ob am lokalen llama-server etwas lauscht:
+
+```
+llama-server läuft   →  llamacpp/*, lmstudio/*, deepseek/*, …
+llama-server läuft nicht  →  deepseek/*, …, llamacpp/*, lmstudio/*
+```
+
+So startet phi lokal, wenn lokal möglich ist, und scheitert nicht an einem
+Server, den es gerade nicht gibt. Der Test kostet nichts, wenn der Port
+geschlossen ist (~70 ms für den ganzen Start).
+
+Überschreiben geht immer, in drei Stufen:
+
+```bash
+phi --model moonshotai/kimi-k2          # ein Modell, egal was im Scope steht
+phi --models "deepseek/*,zai/*"         # eigener Scope, ersetzt den Default
+PHI_MODEL_SCOPE=off phi                 # Scope ganz aus, volle Auswahl
+```
+
+phi versteckt nichts — es hat eine Voreinstellung.
 
 ## Was phi anders macht
 
