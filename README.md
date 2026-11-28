@@ -82,7 +82,7 @@ phi --model llamacpp/qwen3.6-35b-a3b
 | Skills | Keine gebündelt | 30+ Skill-Markdowns (tools, knowledge, protocols) |
 | Zielgruppe | Entwickler | Persönlicher Assistent |
 | Sprache | Englisch | Deutsch |
-| Provider | Alle Cloud + Lokal | llamba.cpp-first |
+| Provider | Alle Cloud + Lokal | llama.cpp-first |
 
 ### Im Vergleich zu little-coder
 
@@ -90,7 +90,7 @@ phi --model llamacpp/qwen3.6-35b-a3b
 |--------|-------------|-----|
 | Fokus | Coding mit kleinen lokalen Modellen | General-Purpose persönlicher Assistent |
 | Sprache | Englisch | Deutsch |
-| Backend | llamba.cpp + Ollama + LM Studio | llamba.cpp + llamafile (kein Ollama-Support) |
+| Backend | llama.cpp + Ollama + LM Studio | llama.cpp + llamafile (kein Ollama-Support) |
 | Zielgruppe | Forschung / Benchmark-Enthusiasten | Persönlicher Alltagsgebrauch |
 | Coding | Primärfokus | Empfohlen: little-coder stattdessen nutzen |
 
