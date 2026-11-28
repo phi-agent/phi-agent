@@ -124,17 +124,17 @@ function portOpen(host, port, timeoutMs = 250) {
   });
 }
 
-/** Port aus LLAMACPP_BASE_URL, sonst der Default aus models.json. */
+/** Port aus LLAMACPP_BASE_URL, sonst llama.cpps Default (9931 seit 1.0). */
 function localPort() {
   const raw = process.env.LLAMACPP_BASE_URL;
   if (raw) {
     try {
-      return Number(new URL(raw).port) || 8888;
+      return Number(new URL(raw).port) || 9931;
     } catch {
       // unbrauchbare URL — Default nehmen
     }
   }
-  return 8888;
+  return 9931;
 }
 
 async function modelScopeArgs() {

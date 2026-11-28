@@ -17,11 +17,12 @@
     "node": ">=22.19.0"
   },
   "files": [
+    ".pi/extensions/",
+    "!.pi/extensions/**/*.test.ts",
+    ".pi/settings.json",
     "bin/",
     "AGENTS.md",
     "skills/",
-    ".pi/extensions/",
-    ".pi/settings.json",
     "models.json",
     "LICENSE",
     "NOTICE",
@@ -29,7 +30,8 @@
   ],
   "scripts": {
     "pi": "pi",
-    "test": "echo \"No tests yet\" && exit 0"
+    "test": "echo \"No tests yet\" && exit 0",
+    "prepublishOnly": "node --check bin/phi.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.7.0",

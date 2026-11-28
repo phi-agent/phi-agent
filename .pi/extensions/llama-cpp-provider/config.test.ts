@@ -186,13 +186,21 @@ describe("shipped models.json", () => {
     expect(lmstudio, "lmstudio provider should be present in shipped models.json").toBeDefined();
     expect(lmstudio.baseUrl).toBe("http://127.0.0.1:1234/v1");
     expect(lmstudio.api).toBe("openai-completions");
-    expect(lmstudio.apiKey).toBe("LMSTUDIO_API_KEY");
+    expect(lmstudio.apiKey).toBe("$LMSTUDIO_API_KEY");
     expect(lmstudio.models.find((m) => m.id === "local-model")).toBeDefined();
   });
 
-  it("still registers llamacpp and ollama alongside lmstudio", () => {
+  it("registers llamacpp on llama.cpp's default port 9931", () => {
     const result = loadProviders(pkgRoot, {});
-    expect(Object.keys(result.providers).sort()).toEqual(["llamacpp", "lmstudio", "ollama"]);
+    const llamacpp = result.providers.llamacpp;
+    expect(llamacpp, "llamacpp provider should be present in shipped models.json").toBeDefined();
+    expect(llamacpp.baseUrl).toBe("http://127.0.0.1:9931/v1");
+    expect(llamacpp.apiKey).toBe("$LLAMACPP_API_KEY");
+  });
+
+  it("registers only the two local providers", () => {
+    const result = loadProviders(pkgRoot, {});
+    expect(Object.keys(result.providers).sort()).toEqual(["llamacpp", "lmstudio"]);
   });
 });
 

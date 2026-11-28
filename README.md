@@ -65,7 +65,7 @@ phi --list-models
 ```bash
 # llama.cpp Server starten (siehe little-coder-Doku für Details)
 build/bin/llama-server -m ~/models/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf \
-   --host 127.0.0.1 --port 8888 --jinja \
+   --host 127.0.0.1 --port 9931 --jinja \
    -c 16384 -ngl 99 --n-cpu-moe 999 --flash-attn on
 
 # phi starten
@@ -76,7 +76,7 @@ phi --model llamacpp/qwen3.6-35b-a3b
 ## Provider
 
 phi ist **local-first**. Der Referenzweg ist ein llama.cpp `llama-server` auf
-`127.0.0.1:8888`, eingetragen in `models.json`. Ollama wird bewusst nicht
+`127.0.0.1:9931` (llama.cpps Default seit 1.0), eingetragen in `models.json`. Ollama wird bewusst nicht
 unterstützt — zu weit weg von dem, was llama.cpp an Kontrolle hergibt
 (Context-Caching, LoRA-Adapter, GBNF-Grammatik, Logit-Biases).
 
