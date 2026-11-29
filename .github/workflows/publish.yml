@@ -1,0 +1,60 @@
+name: publish
+
+# Veröffentlichen über OIDC statt über ein Token.
+#
+# npm tauscht das kurzlebige GitHub-OIDC-Token gegen ein Publish-Recht, das nur
+# für diese Datei und dieses Repo gilt. Kein Token im Repo, keine 2FA-Abfrage,
+# nichts zu rotieren. npm CLI erkennt die OIDC-Umgebung selbst und nimmt sie
+# vor jedem hinterlegten Token.
+#
+# Einmalig auf npmjs.com einzurichten:
+#   Package @phi-agent/phi-agent → Settings → Trusted Publisher
+#   GitHub Actions · Organization or user: phi-agent · Repository: phi-agent
+#   Workflow filename: publish.yml   (nur der Name, nicht der Pfad)
+#   Allowed actions: "npm publish" anhaken!
+#   → Konfigurationen ab 03.09.2026 erlauben standardmäßig nur "npm stage publish"
+#
+# Auslösen:
+#   git tag v0.3.1 && git push origin v0.3.1
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # der Kern der Sache
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false # Release-Builds nie aus dem Cache
+
+      # Trusted Publishing braucht npm >= 11.5.1; die Node-Version bringt
+      # nicht garantiert eine so neue mit.
+      - run: npm install --global npm@latest
+      - run: npm --version
+
+      - name: Tag und Version müssen zusammenpassen
+        run: |
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            if [ "$tag" != "$pkg" ]; then
+              echo "::error::Tag ${tag} passt nicht zu package.json ${pkg}"
+              exit 1
+            fi
+          fi
+          echo "veröffentliche ${pkg}"
+
+      # --ignore-scripts: Playwright würde im CI Browser herunterladen, die
+      # hier niemand braucht.
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm publish
