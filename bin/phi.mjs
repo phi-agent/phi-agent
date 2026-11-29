@@ -235,6 +235,27 @@ async function modelScopeArgs() {
   return ["--models", patterns.join(",")];
 }
 
+/**
+ * Weder lokaler Server noch Provider-Schlüssel. pi erklärt das mit Pfaden in
+ * node_modules — hier steht vorher, was phi erwartet.
+ *
+ * Auf stderr: `phi -p ...` in einem Skript soll auf stdout sauber bleiben.
+ */
+function printNoModelHint() {
+  const remoteExamples = ["DEEPSEEK_API_KEY", "MOONSHOT_API_KEY", "ZAI_API_KEY", "MINIMAX_API_KEY"];
+  process.stderr.write(
+    "\n" +
+      "phi: noch kein Modell eingerichtet.\n" +
+      "\n" +
+      "  lokal    llama-server auf 127.0.0.1:" + localPort() + " starten, dann reicht phi das allein\n" +
+      "  remote   export DEEPSEEK_API_KEY=sk-…\n" +
+      "           weitere: " + remoteExamples.slice(1).join(", ") + "\n" +
+      "\n" +
+      "Danach phi neu starten. In der Oberfläche führt /login durch die Anbieter.\n" +
+      "\n",
+  );
+}
+
 // ---- 5b. pi-Argumente zusammensetzen ----
 // --no-context-files : lokales AGENTS.md/CLAUDE.md ignorieren
 // --no-extensions    : pi's Auto-Discovery ausschalten; nur unsere -e Flags laden
@@ -244,14 +265,19 @@ async function modelScopeArgs() {
 // Eigene Flags entfernen bevor wir an pi weiterleiten.
 const userArgs = process.argv.slice(2).filter((a) => a !== "--no-update-check");
 const agentsMd = join(pkgRoot, "AGENTS.md");
+const scopeArgs = await modelScopeArgs();
 const piArgs = [
   "--no-context-files",
   "--no-extensions",
-  ...(await modelScopeArgs()),
+  ...scopeArgs,
   ...(existsSync(agentsMd) ? ["--system-prompt", agentsMd] : []),
   ...extArgs,
   ...userArgs,
 ];
+
+// Kein Scope und kein PHI_MODEL_SCOPE: nichts konfiguriert. Wer den Scope
+// bewusst abschaltet, will den Hinweis nicht.
+if (scopeArgs.length === 0 && !process.env.PHI_MODEL_SCOPE) printNoModelHint();
 
 // ---- 6. pi-Version-Check-Banner unterdrücken ----
 // pi ist eine interne Abhängigkeit; phi-Nutzer sollen keine pi-Update-Nags sehen.
