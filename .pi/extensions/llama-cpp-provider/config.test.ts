@@ -33,14 +33,14 @@ const sampleProvider = (baseUrl: string, modelId: string): ProviderEntry => ({
 });
 
 describe("resolveOverridePath", () => {
-  it("prefers LITTLE_CODER_MODELS_FILE", () => {
-    expect(resolveOverridePath({ LITTLE_CODER_MODELS_FILE: "/explicit.json", HOME: "/h" })).toBe("/explicit.json");
+  it("prefers PHI_MODELS_FILE", () => {
+    expect(resolveOverridePath({ PHI_MODELS_FILE: "/explicit.json", HOME: "/h" })).toBe("/explicit.json");
   });
   it("falls back to XDG_CONFIG_HOME", () => {
-    expect(resolveOverridePath({ XDG_CONFIG_HOME: "/xdg", HOME: "/h" })).toBe("/xdg/little-coder/models.json");
+    expect(resolveOverridePath({ XDG_CONFIG_HOME: "/xdg", HOME: "/h" })).toBe("/xdg/phi/models.json");
   });
   it("falls back to HOME/.config", () => {
-    expect(resolveOverridePath({ HOME: "/h" })).toBe("/h/.config/little-coder/models.json");
+    expect(resolveOverridePath({ HOME: "/h" })).toBe("/h/.config/phi/models.json");
   });
   it("returns undefined when neither is set", () => {
     expect(resolveOverridePath({})).toBeUndefined();
@@ -118,7 +118,7 @@ describe("loadProviders (filesystem)", () => {
     expect(result.sources[0]).toMatchObject({ status: "ok" });
   });
 
-  it("merges a user override file when LITTLE_CODER_MODELS_FILE points at one", () => {
+  it("merges a user override file when PHI_MODELS_FILE points at one", () => {
     writeFileSync(
       join(dir, "models.json"),
       JSON.stringify({ providers: { llamacpp: sampleProvider("http://a/v1", "pkg") } }),
@@ -128,7 +128,7 @@ describe("loadProviders (filesystem)", () => {
       userPath,
       JSON.stringify({ providers: { llamacpp: sampleProvider("http://b/v1", "user") } }),
     );
-    const result = loadProviders(dir, { LITTLE_CODER_MODELS_FILE: userPath });
+    const result = loadProviders(dir, { PHI_MODELS_FILE: userPath });
     expect(result.providers.llamacpp.baseUrl).toBe("http://b/v1");
     expect(result.providers.llamacpp.models[0].id).toBe("user");
   });
@@ -146,7 +146,7 @@ describe("loadProviders (filesystem)", () => {
       JSON.stringify({ providers: { llamacpp: sampleProvider("http://a/v1", "m1") } }),
     );
     const missing = join(dir, "no-such-dir", "models.json");
-    const result = loadProviders(dir, { LITTLE_CODER_MODELS_FILE: missing });
+    const result = loadProviders(dir, { PHI_MODELS_FILE: missing });
     expect(result.providers.llamacpp.baseUrl).toBe("http://a/v1");
     expect(result.sources.find((s) => s.path === missing)?.status).toBe("missing");
   });
@@ -160,15 +160,15 @@ describe("loadProviders (filesystem)", () => {
     expect(result.providers.llamacpp.baseUrl).toBe("http://env/v1");
   });
 
-  it("XDG_CONFIG_HOME overrides applied when no LITTLE_CODER_MODELS_FILE set", () => {
+  it("XDG_CONFIG_HOME overrides applied when no PHI_MODELS_FILE set", () => {
     writeFileSync(
       join(dir, "models.json"),
       JSON.stringify({ providers: { llamacpp: sampleProvider("http://a/v1", "pkg") } }),
     );
     const xdg = join(dir, "xdg");
-    mkdirSync(join(xdg, "little-coder"), { recursive: true });
+    mkdirSync(join(xdg, "phi"), { recursive: true });
     writeFileSync(
-      join(xdg, "little-coder", "models.json"),
+      join(xdg, "phi", "models.json"),
       JSON.stringify({ providers: { llamacpp: sampleProvider("http://x/v1", "via-xdg") } }),
     );
     const result = loadProviders(dir, { XDG_CONFIG_HOME: xdg });
@@ -286,7 +286,7 @@ describe("loadProviders with an under-specified user override (issue #36)", () =
         },
       }),
     );
-    const result = loadProviders(dir, { LITTLE_CODER_MODELS_FILE: userPath });
+    const result = loadProviders(dir, { PHI_MODELS_FILE: userPath });
     const m = result.providers.llamacpp.models[0];
     expect(m.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
     expect(m.maxTokens).toBe(4096);
@@ -312,7 +312,7 @@ describe("loadProviders with an under-specified user override (issue #36)", () =
         },
       }),
     );
-    const result = loadProviders(dir, { LITTLE_CODER_MODELS_FILE: userPath });
+    const result = loadProviders(dir, { PHI_MODELS_FILE: userPath });
     const userSrc = result.sources.find((s) => s.path === userPath);
     expect(userSrc?.status).toBe("invalid");
     expect(userSrc?.error).toMatch(/missing or invalid "id"/);

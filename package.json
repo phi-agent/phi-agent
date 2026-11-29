@@ -32,8 +32,9 @@
   ],
   "scripts": {
     "pi": "pi",
-    "test": "vitest run",
-    "prepublishOnly": "node --check bin/phi.mjs"
+    "test": "vitest run --config vitest.config.ts",
+    "prepublishOnly": "node --check bin/phi.mjs",
+    "test:live": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.7.0",

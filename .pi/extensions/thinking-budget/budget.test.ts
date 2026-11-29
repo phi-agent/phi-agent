@@ -103,10 +103,10 @@ async function startRun(h: ReturnType<typeof makeHarness>) {
 
 describe("thinking-budget recovery (issue #8)", () => {
   beforeEach(() => {
-    process.env.LITTLE_CODER_THINKING_BUDGET = "10"; // tiny budget for short strings
+    process.env.PHI_THINKING_BUDGET = "10"; // tiny budget for short strings
   });
   afterEach(() => {
-    delete process.env.LITTLE_CODER_THINKING_BUDGET;
+    delete process.env.PHI_THINKING_BUDGET;
   });
 
   it("registers NO turn_end handler (recovery must not run against a stale pi)", () => {
@@ -196,11 +196,11 @@ describe("thinking-budget recovery (issue #8)", () => {
 
 describe("thinking-budget resolution", () => {
   afterEach(() => {
-    delete process.env.LITTLE_CODER_THINKING_BUDGET;
+    delete process.env.PHI_THINKING_BUDGET;
   });
 
   it("a profile budget wins over the env budget", async () => {
-    process.env.LITTLE_CODER_THINKING_BUDGET = "10";
+    process.env.PHI_THINKING_BUDGET = "10";
     const h = makeHarness();
     setupExtension(h.pi as any);
     await fire(h.pi, "session_start", {}, h.ctx);
