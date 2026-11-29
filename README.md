@@ -37,6 +37,18 @@ Warum noch eine Pi-Distribution? Weil:
 npm install -g @phi-agent/phi-agent
 ```
 
+Mit [mise](https://mise.jdx.dev) — empfohlen, wenn du deine Node-Versionen
+damit verwaltest:
+
+```bash
+mise use -g npm:@phi-agent/phi-agent
+```
+
+Der Unterschied ist nicht kosmetisch: `npm -g` legt das Binary in den `bin`-Ordner
+*der aktiven Node-Version* (`…/mise/installs/node/24.21.0/bin/phi`). Wechselst du
+mit mise auf eine andere Node-Version, ist `phi` weg. Über den npm-Backend von
+mise hängt phi an der Version, nicht an der Node-Installation.
+
 Oder mit bun:
 
 ```bash
@@ -48,6 +60,18 @@ bun add -g @phi-agent/phi-agent
 ```bash
 cd ~/dein-projekt
 phi --model llamacpp/qwen3.6-35b-a3b
+```
+
+Beim allerersten Start ohne eingerichtetes Modell sagt phi selbst, was fehlt:
+
+```
+phi: noch kein Modell eingerichtet.
+
+  lokal    llama-server auf 127.0.0.1:9931 starten, dann reicht phi das allein
+  remote   export DEEPSEEK_API_KEY=sk-…
+           weitere: MOONSHOT_API_KEY, ZAI_API_KEY, MINIMAX_API_KEY
+
+Danach phi neu starten. In der Oberfläche führt /login durch die Anbieter.
 ```
 
 Oder mit einem der kuratierten Remote-Provider:
