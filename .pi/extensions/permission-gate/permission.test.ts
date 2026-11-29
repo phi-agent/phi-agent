@@ -65,6 +65,13 @@ describe("isSafeBash", () => {
     expect(isSafeBash("FOO=1 BAR=x npm test")).toBe(true);
   });
 
+  it("verträgt führende Zuweisungen und reine Zuweisungssegmente", () => {
+    expect(isSafeBash("PHI=/tmp/x; ls")).toBe(true);
+    expect(isSafeBash("FOO=1 npm test")).toBe(true);
+    expect(splitSegments("A=1 B=2 ls")).toEqual(["ls"]);
+    expect(isSafeBash("X=1; rm -rf ~")).toBe(false);
+  });
+
   it("trennt nicht innerhalb von Anführungszeichen", () => {
     expect(splitSegments('echo "a; rm -rf /"')).toEqual(['echo "a; rm -rf /"']);
     expect(isSafeBash('echo "a; rm -rf /"')).toBe(true);

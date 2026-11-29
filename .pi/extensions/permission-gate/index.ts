@@ -112,9 +112,13 @@ export function splitSegments(command: string): string[] {
   return out.map((s) => stripLeadingAssignments(s.trim())).filter((s) => s.length > 0);
 }
 
-/** "FOO=1 BAR=2 npm test" -> "npm test". */
+/**
+ * "FOO=1 BAR=2 npm test" -> "npm test", und "PHI=/pfad" allein -> "".
+ * Ein Segment, das nur Zuweisungen enthält, führt nichts aus und fällt damit
+ * durch den Filter — genau wie eine leere Zeile.
+ */
 function stripLeadingAssignments(segment: string): string {
-  return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, "");
+  return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s*)+/, "").trim();
 }
 
 /** Erstes Wort eines Segments, für die Fehlermeldung. */

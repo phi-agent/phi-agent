@@ -1,6 +1,6 @@
 {
   "name": "@phi-agent/phi-agent",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "phi — Eine local-model-first Pi-Distribution, optimiert für llama.cpp. Poor-man's-ai-companion.",
   "homepage": "https://github.com/phi-agent/phi-agent",
   "repository": {

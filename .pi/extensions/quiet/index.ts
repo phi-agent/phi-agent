@@ -63,15 +63,32 @@ function framed(theme: any, child: any, isPartial: boolean, isError: boolean) {
  */
 const INSTANCE = Symbol.for("phi.quiet.instance");
 const DUPLICATE = Symbol.for("phi.quiet.duplicate");
+const DUPLICATE_OWNER = Symbol.for("phi.quiet.duplicateOwner");
 
 export default function (pi: ExtensionAPI) {
 	const globals = globalThis as any;
 	if (globals[INSTANCE]) {
 		globals[DUPLICATE] = true;
+		globals[DUPLICATE_OWNER] = globals[INSTANCE];
 		return;
 	}
-	globals[INSTANCE] = true;
+	const token = {};
+	globals[INSTANCE] = token;
 	let warnedDuplicate = false;
+
+	// /reload lädt diese Datei neu, `globalThis` bleibt aber bestehen. Ohne
+	// Freigabe hielte sich die neue Instanz für eine Doppelladung und
+	// registrierte nichts — der ganze quiet-mode wäre nach jedem Reload weg.
+	// Nur die eigene Instanz darf den Platz räumen.
+	pi.on("session_shutdown", () => {
+		if (globals[INSTANCE] === token) {
+			globals[INSTANCE] = undefined;
+			if (globals[DUPLICATE_OWNER] === token) {
+				globals[DUPLICATE] = false;
+				globals[DUPLICATE_OWNER] = undefined;
+			}
+		}
+	});
 
 	/** Enthält die Nachricht sichtbaren Text oder Thinking? */
 	const hasProse = (message: any): boolean =>
