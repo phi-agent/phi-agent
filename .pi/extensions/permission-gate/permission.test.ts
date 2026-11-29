@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isSafeBash, parseExtraPrefixes, getSafePrefixes } from "./index.ts";
+import { firstUnsafeSegment, isSafeBash, parseExtraPrefixes, getSafePrefixes, splitSegments } from "./index.ts";
 
 describe("isSafeBash", () => {
   it("allows whitelisted read-only commands", () => {
@@ -25,16 +25,54 @@ describe("isSafeBash", () => {
   });
   it("blocks non-whitelisted commands", () => {
     expect(isSafeBash("rm -rf /")).toBe(false);
-    expect(isSafeBash("npm install foo")).toBe(false);
     expect(isSafeBash("sudo anything")).toBe(false);
+    expect(isSafeBash("docker compose up")).toBe(false);
   });
   it("handles leading whitespace", () => {
     expect(isSafeBash("   ls")).toBe(true);
   });
-  it("git subcommand gating is strict", () => {
+  it("erlaubt git als ganze Familie", () => {
+    // Vorher waren nur Lese-Unterbefehle drin. Sobald der Agent committen
+    // oder taggen soll, ist das eine Bremse ohne Zweck.
     expect(isSafeBash("git log")).toBe(true);
-    expect(isSafeBash("git push origin main")).toBe(false);
-    expect(isSafeBash("git commit -m x")).toBe(false);
+    expect(isSafeBash("git push origin main")).toBe(true);
+    expect(isSafeBash("git commit -m x")).toBe(true);
+  });
+
+  it("erlaubt die Werkzeuge, mit denen ein Agent tatsächlich arbeitet", () => {
+    expect(isSafeBash("cd ~/projects/phi-agent")).toBe(true);
+    expect(isSafeBash("npm test")).toBe(true);
+    expect(isSafeBash("npx vitest run")).toBe(true);
+    expect(isSafeBash("node bin/phi.mjs")).toBe(true);
+    expect(isSafeBash("mise use -g npm:@phi-agent/phi-agent")).toBe(true);
+    expect(isSafeBash("curl -s https://registry.npmjs.org/x")).toBe(true);
+    expect(isSafeBash("gh run list")).toBe(true);
+  });
+
+  it("prüft jedes Segment, nicht nur das erste Wort", () => {
+    // Das war das Loch: "ls; rm -rf ~" begann mit "ls" und kam durch.
+    expect(isSafeBash("ls; rm -rf ~")).toBe(false);
+    expect(isSafeBash("ls && rm -rf ~")).toBe(false);
+    expect(isSafeBash("cat x | rm -rf ~")).toBe(false);
+    expect(isSafeBash("ls || rm -rf ~")).toBe(false);
+    expect(firstUnsafeSegment("ls; rm -rf ~")).toBe("rm");
+  });
+
+  it("lässt harmlose Ketten durch", () => {
+    expect(isSafeBash("cd ~/projects && npm test")).toBe(true);
+    expect(isSafeBash("cat x | jq . | head -5")).toBe(true);
+    expect(isSafeBash("git status && git diff")).toBe(true);
+    expect(isSafeBash("FOO=1 BAR=x npm test")).toBe(true);
+  });
+
+  it("trennt nicht innerhalb von Anführungszeichen", () => {
+    expect(splitSegments('echo "a; rm -rf /"')).toEqual(['echo "a; rm -rf /"']);
+    expect(isSafeBash('echo "a; rm -rf /"')).toBe(true);
+    expect(splitSegments("echo 'x|y'")).toEqual(["echo 'x|y'"]);
+  });
+
+  it("rm bleibt draußen, auch wenn PHI_BASH_ALLOW es nicht hinzufügt", () => {
+    expect(isSafeBash("rm -rf junk", ["ls", "cat"])).toBe(false);
   });
   it("respects an explicit prefix list (PHI_BASH_ALLOW shape)", () => {
     const extra = ["make ", "docker compose ps"];

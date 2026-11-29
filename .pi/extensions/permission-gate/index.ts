@@ -12,19 +12,32 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 //                                                merged with the built-in list.
 
 const BUILTIN_SAFE_PREFIXES: readonly string[] = [
+  // Navigation und Kleinkram
   "ls", "cat", "head", "tail", "wc", "pwd", "echo", "printf", "date",
-  "which", "type", "env", "printenv", "uname", "whoami", "id",
-  "git log", "git status", "git diff", "git show", "git branch",
-  "git remote", "git stash list", "git tag",
-  "find ", "grep ", "rg ", "ag ", "fd ", "sed ",
-  "python ", "python3 ", "node ", "ruby ", "perl ",
-  "pip show", "pip list", "npm list", "cargo metadata",
-  "df ", "du ", "free ", "top -bn", "ps ",
-  "curl -I", "curl --head",
-  // Routine filesystem scaffolding. Trailing space = word boundary, so
-  // "cp " matches "cp a b" but not "cpufetch". rm stays off the list by
-  // design; use PHI_BASH_ALLOW=rm if a deployment needs it.
-  "cp ", "mv ", "mkdir ", "touch ",
+  "which", "type", "env", "printenv", "uname", "whoami", "id", "cd ",
+  "test ", "[ ", "cd", "diff ", "shasum ", "md5 ", "base64 ", "genuuid",
+
+  // Textwerkzeuge: das Handwerkszeug eines Agenten
+  "find ", "grep ", "rg ", "ag ", "fd ", "sed ", "awk ", "jq ", "sort ",
+  "uniq ", "cut ", "tr ", "xargs ", "tee ", "column ",
+
+  // git: ganze Familie. Lese-Unterbefehle allein reichen nicht, sobald der
+  // Agent committen, taggen oder einen Branch anlegen soll.
+  "git ",
+
+  // Sprachlaufzeiten und Paketmanager
+  "python ", "python3 ", "node ", "ruby ", "perl ", "bun ", "npx ",
+  "npm ", "pnpm ", "yarn ", "pip ", "uv ", "cargo ", "go ", "make ",
+  "vitest ",
+
+  // Umgebung: mise verwaltet hier die Toolchains, gh die CI, tmux die Panes
+  "mise ", "gh ", "tmux ", "open ", "pbcopy", "pbpaste",
+
+  // Netz und System
+  "df ", "du ", "free ", "top -bn", "ps ", "curl ", "wget ", "ssh ",
+
+  // Dateipflege. rm bleibt bewusst draußen (siehe Kommentar unten).
+  "cp ", "mv ", "mkdir ", "touch ", "ln ", "chmod ",
 ];
 
 // Trailing whitespace is meaningful — it acts as a word boundary in startsWith
@@ -43,9 +56,86 @@ export function getSafePrefixes(): string[] {
   return [...BUILTIN_SAFE_PREFIXES, ...parseExtraPrefixes(process.env.PHI_BASH_ALLOW)];
 }
 
+/**
+ * Zerlegt eine Shell-Zeile in ihre Segmente.
+ *
+ * Nötig, weil eine Prüfung nur des ersten Wortes nichts wert ist: "ls; rm -rf ~"
+ * beginnt mit "ls". Getrennt wird an den Operatoren, die Befehle verketten —
+ * `;`, `&&`, `||`, `|`, Zeilenumbruch — und zwar nur außerhalb von
+ * Anführungszeichen.
+ *
+ * Das ist bewusst kein Parser: Befehlsersetzung (`$(…)`, Backticks), Subshells
+ * und Shell-Funktionen werden nicht ausgewertet. Dieses Gate ist eine Bremse
+ * gegen versehentliche und halluzinierte Kommandos, keine Sandbox.
+ */
+export function splitSegments(command: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | undefined;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    if (quote) {
+      current += ch;
+      if (ch === "\\") {
+        current += command[i + 1] ?? "";
+        i++;
+      } else if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if (ch === ";" || ch === "\n") {
+      out.push(current);
+      current = "";
+      continue;
+    }
+    if (ch === "&" && command[i + 1] === "&") {
+      out.push(current);
+      current = "";
+      i++;
+      continue;
+    }
+    if (ch === "|") {
+      out.push(current);
+      current = "";
+      if (command[i + 1] === "|") i++;
+      continue;
+    }
+    current += ch;
+  }
+  out.push(current);
+  return out.map((s) => stripLeadingAssignments(s.trim())).filter((s) => s.length > 0);
+}
+
+/** "FOO=1 BAR=2 npm test" -> "npm test". */
+function stripLeadingAssignments(segment: string): string {
+  return segment.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, "");
+}
+
+/** Erstes Wort eines Segments, für die Fehlermeldung. */
+function firstWord(segment: string): string {
+  return segment.split(/\s+/)[0] ?? segment;
+}
+
+/**
+ * Jedes Segment muss für sich auf der Whitelist stehen. Ein Befehl ist nur so
+ * harmlos wie sein ungefährlichster Teil.
+ */
 export function isSafeBash(command: string, prefixes: readonly string[] = getSafePrefixes()): boolean {
-  const c = command.trim();
-  return prefixes.some((p) => c.startsWith(p));
+  const segments = splitSegments(command);
+  if (segments.length === 0) return true;
+  return segments.every((segment) => prefixes.some((p) => segment.startsWith(p)));
+}
+
+/** Erstes Segment, das die Whitelist verletzt — für die Begründung. */
+export function firstUnsafeSegment(command: string, prefixes: readonly string[] = getSafePrefixes()): string {
+  const segment = splitSegments(command).find((s) => !prefixes.some((p) => s.startsWith(p)));
+  return segment === undefined ? "" : firstWord(segment);
 }
 
 function getPermissionMode(): "auto" | "accept-all" | "manual" {
@@ -71,7 +161,7 @@ export default function (pi: ExtensionAPI) {
           return { block: true, reason: "manual permission mode: bash command not pre-approved" };
         }
         // auto: block when not whitelisted
-        return { block: true, reason: `bash whitelist: "${cmd.split(/\s+/)[0]}" is not in SAFE_PREFIXES` };
+        return { block: true, reason: `bash whitelist: "${firstUnsafeSegment(cmd)}" is not in SAFE_PREFIXES` };
       }
     }
   });
